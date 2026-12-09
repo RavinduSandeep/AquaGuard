@@ -80,6 +80,8 @@ uint32_t runStartMs = 0;
 uint32_t runLimitMs = 0;
 uint32_t idleSinceMs = 0;
 uint32_t lastStatusMs = 0;
+uint32_t worstLateUs = 0;   // latest any pulse of this move was sent, for checking timing
+uint32_t lateCount = 0;     // pulses sent more than 100 us late
 
 void say(const char* message) {
   for (Stream* port : PORTS) port->println(message);
@@ -137,6 +139,8 @@ void beginMotion(bool reverse, bool endless, int32_t pulses, float maxSpeed, flo
   accel = ramp;
   speed = floorSpeed();
   nextStepUs = micros() + settleUs;
+  worstLateUs = 0;
+  lateCount = 0;
   moving = true;
 }
 
@@ -156,7 +160,13 @@ void finishMotion() {
     driverOn = false;
     say(wasJog ? "Jog complete. Driver disabled." : "Move complete. Driver disabled.");
   }
-  if (watching) sendStatus();
+  if (watching) {
+    char text[64];
+    snprintf(text, sizeof(text), "@timing worst_late_us=%lu late_pulses=%lu",
+             static_cast<unsigned long>(worstLateUs), static_cast<unsigned long>(lateCount));
+    say(text);
+    sendStatus();
+  }
 }
 
 void startJog(bool reverse) {
@@ -336,6 +346,9 @@ void loop() {
   }
 
   if (moving && static_cast<int32_t>(micros() - nextStepUs) >= 0) {
+    const uint32_t lateUs = micros() - nextStepUs;
+    if (lateUs > worstLateUs) worstLateUs = lateUs;
+    if (lateUs > 100) ++lateCount;
     digitalWrite(STEP_PIN, HIGH);
     delayMicroseconds(STEP_HIGH_US);
     digitalWrite(STEP_PIN, LOW);

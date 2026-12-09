@@ -29,6 +29,7 @@ listed in [`CHANGELOG.md`](CHANGELOG.md).
 documents/   Project guide (.docx), 2-page components and wiring sheet, users and sharing guide (PDF)
 firmware/    ESP32-S3 firmware (PlatformIO, Arduino C++) and the local web dashboard
              firmware/examples/ holds a separate stepper driver bench-test sketch
+motor-testing/  Motor bench tests, one folder per motor (wiring guide PDF and test sketch)
 mobile/      Phone app (Expo / React Native, TypeScript)
 firebase/    Database access rules and their test
 docs/        Remote access setup guide
@@ -142,6 +143,13 @@ Alternatives considered and the reasons are in
   new phone starts empty. Switching was checked in a browser between the
   bench unit and an ID with no unit behind it; a second real unit has not
   been tried.
+- The 12 V worm gear motor test bench in `motor-testing/` (wiring guide and
+  sketch) has not been tried on hardware. The motor's exact model, gear
+  ratio, wire colours and encoder pulse count are not confirmed.
+- The DM996 servo test bench in `motor-testing/DM996_Servo/` runs on the
+  board, but the servo has not yet been seen moving to the right angles (it
+  browned out the board when powered from it). Its starting values (500 to 2500 µs for
+  180°) are the usual ones, not confirmed for this servo.
 - Power-saving sleep and firmware update over Wi-Fi have not been exercised
   on a board.
 - Water-board (NWSDB) outage notices are researched, not built. The schedule
@@ -175,13 +183,13 @@ view. Details and emulator options are in [`mobile/README.md`](mobile/README.md)
 
 ## Latest update
 
-**27 November 2026: test page for the stepper driver sketch.**
-`firmware/examples/TMC2209_Motor_Test` now comes with a page that runs on this
-computer (`Start_Motor_Tester.command`, then `http://localhost:8765`) to try
-the motor at different speeds, ramps and angles, turn it continuously and run
-a back-and-forth test. The sketch gained the commands the page uses, a wiring
-guide and a hold test. The unloaded motor turns in both directions; it has not
-been tried on the valve. The tank firmware and the app are unchanged, so no
-version numbers moved. A second wiring guide covers the A4988 driver with the
-same sketch; that wiring has not been tried on hardware. Details in
+**3 December 2026: test bench for the DM996 servo.**
+New folder [`motor-testing/DM996_Servo/`](motor-testing/DM996_Servo/) with a
+sketch for the ESP32-S3 and a page on this computer that draws the servo angle
+on a dial, moves it by slider, sweeps it back and forth and helps find the
+servo's real range, plus a simple view with just the dial, a slider and a few
+buttons. The sketch runs on the real board; powered from the ESP32 the servo
+made the board restart, so it needs its own supply, and the horn angles have
+not been confirmed yet. The tank firmware
+and the app are unchanged, so no version numbers moved. Details in
 [`CHANGELOG.md`](CHANGELOG.md).

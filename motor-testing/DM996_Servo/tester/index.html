@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DM996 Servo Test</title>
+<style>
+  :root {
+    --bg: #f3f4f1; --panel: #ffffff; --ink: #1a1d1f; --muted: #626a70; --line: #d9ddd6;
+    --accent: #0f6e63; --accent-ink: #ffffff; --soft: #e8ede9; --stop: #c62b1e; --warn: #9a4a08; --ok: #1f7a3d;
+    --dial: #f7f8f5; --horn: #1a1d1f; --ghost: #0f6e63;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15181a; --panel: #1e2326; --ink: #e9ecea; --muted: #9aa3a6; --line: #333a3e;
+      --accent: #3fb8a8; --accent-ink: #08201c; --soft: #2a3135; --stop: #e5493a; --warn: #f0a04b; --ok: #58c27d;
+      --dial: #171b1d; --horn: #e9ecea; --ghost: #3fb8a8; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 14px; padding: 10px 16px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  .chip { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: var(--soft); color: var(--muted); white-space: nowrap; }
+  .chip.ok { color: var(--ok); } .chip.bad { color: var(--stop); }
+  .spacer { flex: 1; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 6px; padding: 7px 12px; cursor: pointer; font-variant-numeric: tabular-nums; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button.stop { background: var(--stop); color: #fff; border-color: var(--stop); font-weight: 700; font-size: 16px; padding: 8px 22px; }
+  main { max-width: 1120px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); }
+  @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  section h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .stack { display: grid; gap: 16px; align-content: start; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  label { color: var(--muted); font-size: 13px; }
+  input[type=number] { font: inherit; width: 88px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); font-variant-numeric: tabular-nums; }
+  input[type=range] { flex: 1; min-width: 160px; accent-color: var(--accent); }
+  .hint { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+  .hint.warn { color: var(--warn); }
+  svg.dial { display: block; width: 100%; height: auto; }
+  svg.dial text { font-family: inherit; fill: var(--muted); font-variant-numeric: tabular-nums; }
+  .big { text-align: center; font-size: 46px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.1; margin-top: 4px; }
+  .big small { font-size: 15px; font-weight: 400; color: var(--muted); display: block; }
+  .readouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .readout { background: var(--soft); border-radius: 6px; padding: 8px 10px; }
+  .readout b { display: block; font-size: 19px; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .readout span { font-size: 12px; color: var(--muted); }
+  ol { padding-left: 20px; margin: 6px 0; } li { margin: 6px 0; }
+  #log { font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+    height: 130px; overflow-y: auto; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DM996 Servo Test</h1>
+  <span id="link" class="chip">Connecting...</span>
+  <span id="state" class="chip">-</span>
+  <span class="spacer"></span>
+  <a href="/" style="color:var(--accent);font-size:14px">Simple view</a>
+  <button class="stop" id="off" title="Stop sending pulses to the servo">OFF</button>
+</header>
+<main>
+  <div class="stack">
+    <section>
+      <h2>Servo angle</h2>
+      <svg class="dial" id="dial" viewBox="-170 -170 340 340" role="img" aria-label="Dial showing the servo angle">
+        <g id="scale"></g>
+        <line id="ghost" x1="0" y1="0" x2="0" y2="-128" stroke="var(--ghost)" stroke-width="2" stroke-dasharray="5 5"/>
+        <g id="horn">
+          <rect x="-11" y="-112" width="22" height="130" rx="11" fill="var(--horn)"/>
+          <circle cx="0" cy="-98" r="3.5" fill="var(--panel)"/><circle cx="0" cy="-78" r="3.5" fill="var(--panel)"/><circle cx="0" cy="-58" r="3.5" fill="var(--panel)"/>
+        </g>
+        <circle r="17" fill="var(--panel)" stroke="var(--horn)" stroke-width="3"/>
+        <circle r="4" fill="var(--horn)"/>
+      </svg>
+      <div class="big"><span id="angle">-</span><small id="angleNote">commanded angle</small></div>
+      <div class="readouts">
+        <div class="readout"><b id="pulse">-</b><span>pulse, µs</span></div>
+        <div class="readout"><b id="target">-</b><span>going to</span></div>
+        <div class="readout"><b id="range">-</b><span id="rangeNote">range</span></div>
+      </div>
+      <div class="row"><label><input type="checkbox" id="flip"> Mirror the picture (if the real horn turns the other way)</label></div>
+      <p class="hint">A servo has no feedback wire. The picture shows the angle the board is asking for, not a measurement. It matches the real horn once the range is set under "Find the real angle".</p>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section>
+      <h2>Move to an angle</h2>
+      <div class="row">
+        <input type="range" id="slider" min="0" max="180" step="0.5" value="90">
+        <input type="number" id="angleBox" min="0" max="360" step="1" value="90">
+        <button class="primary" id="go">Go</button>
+      </div>
+      <div class="row" id="presets"></div>
+      <div class="row">
+        <label for="speed">Speed, degrees per second</label>
+        <input type="number" id="speed" min="0" max="1000" step="10" value="90">
+        <button id="setSpeed">Set</button>
+        <span class="hint" style="margin:0">0 = as fast as the servo can</span>
+      </div>
+      <p class="hint">The first move after switching on is always at the servo's full speed: the board cannot know where the horn is. Keep clear of it.</p>
+    </section>
+
+    <section>
+      <h2>Back-and-forth test</h2>
+      <div class="row">
+        <label>From</label><input type="number" id="swFrom" value="0" step="5">
+        <label>to</label><input type="number" id="swTo" value="180" step="5">
+        <label>pause, ms</label><input type="number" id="swPause" value="500" min="100" max="10000" step="100">
+        <button class="primary" id="sweep">Start</button>
+        <button id="stopSweep">Stop</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Find the real angle</h2>
+      <p class="hint" style="margin-top:0">The page starts with the usual values for this kind of servo: 500 µs to 2500 µs for 180°. Your servo may differ. This finds its real ends.</p>
+      <div class="row">
+        <label>Pulse width</label>
+        <button data-nudge="-50">−50</button><button data-nudge="-10">−10</button><button data-nudge="-2">−2</button>
+        <input type="number" id="usBox" min="400" max="2600" step="1" value="1500">
+        <button data-nudge="2">+2</button><button data-nudge="10">+10</button><button data-nudge="50">+50</button>
+        <button id="sendUs">Send</button>
+      </div>
+      <ol>
+        <li>Lower the pulse width in small steps until the horn stops following, then go back up until it moves again. <button id="markLow">This is the 0° end</button> <b id="lowShown">500</b> µs</li>
+        <li>Raise it the same way to the other end. <button id="markHigh">This is the far end</button> <b id="highShown">2500</b> µs</li>
+        <li>Measure the angle the horn turned between the two ends (a protractor, or a printed one under the servo) and enter it:
+          <input type="number" id="rangeBox" min="10" max="360" step="1" value="180"> °
+          <button class="primary" id="saveCal">Save</button> <button id="resetCal">Back to 500 / 2500 / 180</button></li>
+      </ol>
+      <p class="hint warn">Do not leave the servo pushing against its end stop. If it buzzes loudly or gets warm at an end, move back at once: a stalled servo draws its full current and can burn out.</p>
+      <p class="hint">Saved values are kept in this browser and sent to the board again each time it connects.</p>
+    </section>
+
+    <section>
+      <h2>Messages</h2>
+      <div id="log"></div>
+    </section>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const SVG = 'http://www.w3.org/2000/svg';
+  const DEFAULT_CAL = { low: 500, high: 2500, range: 180 };
+  let st = null, seq = 0, alive = false, calSent = false, scaleRange = 0;
+  let markLow = 500, markHigh = 2500;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('dm996cal')); } catch (e) { saved = null; }
+  $('flip').checked = localStorage.getItem('dm996flip') === '1';
+
+  async function send(cmd) {
+    try {
+      const r = await fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cmd }) });
+      if (!r.ok) note('Not sent (' + cmd + '): ' + ((await r.json()).error || r.status));
+    } catch (e) { note('Not sent (' + cmd + '): the page server is not running'); }
+  }
+  function note(text) {
+    const log = $('log');
+    log.textContent += text + '\n';
+    log.scrollTop = log.scrollHeight;
+  }
+  const num = (id) => parseFloat($(id).value);
+  const fmt = (v) => (Math.round(v * 10) / 10).toFixed(1);
+
+  // Picture: 0 degrees and the far end sit symmetrically about straight up.
+  function screenAngle(deg, range) {
+    const a = deg - range / 2;
+    return $('flip').checked ? -a : a;
+  }
+  function drawScale(range) {
+    const g = $('scale');
+    g.textContent = '';
+    const add = (name, attrs) => { const e = document.createElementNS(SVG, name); for (const k in attrs) e.setAttribute(k, attrs[k]); g.appendChild(e); return e; };
+    const pt = (deg, r) => { const t = screenAngle(deg, range) * Math.PI / 180; return [r * Math.sin(t), -r * Math.cos(t)]; };
+    const a0 = pt(0, 132), a1 = pt(range, 132);
+    const sweepFlag = $('flip').checked ? 0 : 1;
+    add('path', { d: `M ${a0[0]} ${a0[1]} A 132 132 0 ${range > 180 ? 1 : 0} ${sweepFlag} ${a1[0]} ${a1[1]}`, fill: 'none', stroke: 'var(--line)', 'stroke-width': 10, 'stroke-linecap': 'round' });
+    const labelStep = range > 200 ? 45 : 30;
+    for (let d = 0; d <= range + 0.01; d += 5) {
+      const major = d % labelStep === 0, mid = d % 15 === 0;
+      if (!mid && range > 200) continue;
+      const p1 = pt(d, major ? 120 : mid ? 124 : 127), p2 = pt(d, 137);
+      add('line', { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: major ? 'var(--ink)' : 'var(--muted)', 'stroke-width': major ? 2 : 1 });
+      if (major) { const p = pt(d, 154); const t = add('text', { x: p[0], y: p[1] + 4, 'text-anchor': 'middle', 'font-size': 12 }); t.textContent = d + '°'; }
+    }
+    if (range % labelStep !== 0) { const p = pt(range, 154); const t = add('text', { x: p[0], y: p[1] + 4, 'text-anchor': 'middle', 'font-size': 12 }); t.textContent = range + '°'; }
+    $('dial').setAttribute('viewBox', range <= 180 ? '-170 -170 340 200' : '-170 -170 340 340');
+    scaleRange = range;
+  }
+  function drawPresets(range) {
+    const box = $('presets');
+    box.textContent = '';
+    [0, 0.25, 0.5, 0.75, 1].forEach((f) => {
+      const b = document.createElement('button');
+      const d = Math.round(range * f * 10) / 10;
+      b.textContent = d + '°';
+      b.onclick = () => goAngle(d);
+      box.appendChild(b);
+    });
+    $('slider').max = range; $('angleBox').max = range;
+    if (num('swTo') > range || num('swTo') === 180) $('swTo').value = range;
+  }
+
+  function goAngle(d) {
+    const range = st ? st.range : 180;
+    d = Math.min(Math.max(d, 0), range);
+    $('slider').value = d; $('angleBox').value = d;
+    send('a ' + d);
+  }
+  // The slider sends while it is dragged, at most 20 times a second.
+  let pending = null, timer = null;
+  $('slider').addEventListener('input', () => {
+    $('angleBox').value = $('slider').value;
+    pending = $('slider').value;
+    if (timer) return;
+    const fire = () => { if (pending === null) { timer = null; return; } send('a ' + pending); pending = null; timer = setTimeout(fire, 50); };
+    fire();
+  });
+  $('go').onclick = () => goAngle(num('angleBox'));
+  $('angleBox').addEventListener('keydown', (e) => { if (e.key === 'Enter') goAngle(num('angleBox')); });
+  $('setSpeed').onclick = () => send('v ' + Math.min(Math.max(num('speed') || 0, 0), 1000));
+  $('off').onclick = () => send('o');
+  $('sweep').onclick = () => send(`w ${num('swFrom') || 0} ${num('swTo') || 0} ${num('swPause') || 500}`);
+  $('stopSweep').onclick = () => send('s');
+
+  function sendUs(us) {
+    us = Math.min(Math.max(Math.round(us), 400), 2600);
+    $('usBox').value = us;
+    send('u ' + us);
+  }
+  $('sendUs').onclick = () => sendUs(num('usBox'));
+  $('usBox').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendUs(num('usBox')); });
+  document.querySelectorAll('[data-nudge]').forEach((b) => {
+    b.onclick = () => sendUs((st && st.on ? st.target : num('usBox')) + parseFloat(b.dataset.nudge));
+  });
+  $('markLow').onclick = () => { markLow = st && st.on ? st.target : num('usBox'); $('lowShown').textContent = markLow; };
+  $('markHigh').onclick = () => { markHigh = st && st.on ? st.target : num('usBox'); $('highShown').textContent = markHigh; };
+  function applyCal(cal, keep) {
+    if (!(cal.high - cal.low >= 200) || !(cal.range >= 10 && cal.range <= 360)) {
+      note('Not saved: the far end must be at least 200 µs above the 0° end, and the angle between 10° and 360°.');
+      return;
+    }
+    send(`c ${cal.low} ${cal.high} ${cal.range}`);
+    if (keep) { saved = cal; localStorage.setItem('dm996cal', JSON.stringify(cal)); }
+    else { saved = null; localStorage.removeItem('dm996cal'); }
+  }
+  $('saveCal').onclick = () => applyCal({ low: markLow, high: markHigh, range: num('rangeBox') }, true);
+  $('resetCal').onclick = () => { markLow = 500; markHigh = 2500; $('lowShown').textContent = 500; $('highShown').textContent = 2500; $('rangeBox').value = 180; applyCal(DEFAULT_CAL, false); };
+  $('flip').onchange = () => { localStorage.setItem('dm996flip', $('flip').checked ? '1' : '0'); scaleRange = 0; render(); };
+
+  function render() {
+    const s = st || { us: 1500, target: 1500, on: 0, sweep: 0, low: 500, high: 2500, range: 180, speed: 90 };
+    if (s.range !== scaleRange) { drawScale(s.range); drawPresets(s.range); }
+    const toDeg = (us) => (us - s.low) / (s.high - s.low) * s.range;
+    const deg = toDeg(s.us), targetDeg = toDeg(s.target);
+    $('horn').setAttribute('transform', `rotate(${screenAngle(deg, s.range)})`);
+    $('horn').style.opacity = s.on ? 1 : 0.3;
+    $('ghost').setAttribute('transform', `rotate(${screenAngle(targetDeg, s.range)})`);
+    $('ghost').style.display = s.on && s.us !== s.target ? '' : 'none';
+    $('angle').textContent = s.on ? fmt(deg) + '°' : 'off';
+    $('angleNote').textContent = s.on ? 'commanded angle' : 'no pulses: the position is not known';
+    $('pulse').textContent = s.on ? s.us : '-';
+    $('target').textContent = s.on ? fmt(targetDeg) + '°' : '-';
+    $('range').textContent = s.range + '°';
+    $('rangeNote').textContent = `range, ${s.low}–${s.high} µs`;
+    const active = document.activeElement;
+    if (s.on && pending === null && active !== $('slider') && active !== $('angleBox')) {
+      const shown = Math.round(Math.min(Math.max(targetDeg, 0), s.range) * 2) / 2;
+      $('slider').value = shown; $('angleBox').value = shown;
+    }
+    const state = $('state');
+    state.textContent = !alive ? 'no data' : !s.on ? 'Off' : s.sweep ? 'Sweeping' : s.us !== s.target ? 'Moving' : 'Holding';
+    state.className = 'chip' + (alive && s.on ? ' ok' : '');
+  }
+
+  async function poll() {
+    try {
+      const r = await fetch('/api/state?since=' + seq);
+      const d = await r.json();
+      d.log.forEach((entry) => note(entry.text));
+      seq = d.seq;
+      const link = $('link');
+      link.textContent = d.alive ? 'Board connected' : d.connected ? 'Port open, no answer: is the servo sketch on the board?' : 'Board not found';
+      link.className = 'chip ' + (d.alive ? 'ok' : 'bad');
+      if (d.alive && !alive) calSent = false;
+      alive = d.alive;
+      if (alive) {
+        st = d.status;
+        if (!calSent) {
+          calSent = true;
+          const atDefault = st.low === 500 && st.high === 2500 && st.range === 180;
+          if (saved && atDefault) { send(`c ${saved.low} ${saved.high} ${saved.range}`); note('Sent the saved range to the board.'); }
+          const cal = saved || st;
+          markLow = cal.low; markHigh = cal.high;
+          $('lowShown').textContent = markLow; $('highShown').textContent = markHigh; $('rangeBox').value = cal.range;
+          $('speed').value = st.speed;
+        }
+        if (st.on && document.activeElement !== $('usBox')) $('usBox').value = st.target;
+      }
+    } catch (e) {
+      alive = false;
+      $('link').textContent = 'Page server stopped';
+      $('link').className = 'chip bad';
+    }
+    render();
+    setTimeout(poll, 80);
+  }
+  render();
+  poll();
+})();
+</script>
+</body>
+</html>

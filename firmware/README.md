@@ -101,7 +101,10 @@ The full wiring diagram, connection list and a fault-finding table are in
 `examples/TMC2209_Motor_Test/Wiring_Guide.pdf` (source: `Wiring_Guide.html`).
 `Wiring_Guide_A4988.pdf` in the same folder is the equivalent for an A4988
 driver module, which runs from the same sketch and test page unchanged. The
-A4988 wiring is taken from the data sheet and has not been tried on hardware.
+A4988 wiring is taken from the data sheet. On the owner's first try
+(27 November 2026) the motor turned but vibrated and seemed to lose steps;
+the board's pulse timing was measured and is fine, so the current limit and
+the step-size wiring are still to be checked.
 
 Tested so far: it builds; a simulated run on the computer confirms the pulse
 count, timing and that the driver is off at power-up and after every jog; and

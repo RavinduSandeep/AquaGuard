@@ -5,6 +5,51 @@ Each program has its own version number (see `versions.json`). Versions follow
 changes that break compatibility. The data schema number goes up whenever the
 shape of the data shared by the unit, Firebase and the app changes.
 
+## 2026-12-03 (DM996 servo test bench)
+
+No version changes: the tank firmware and the phone app are untouched.
+
+### Motor testing
+
+- New folder `motor-testing/DM996_Servo/`.
+- `DM996_Servo_Test/`: sketch. Servo signal on GPIO13, 50 Hz pulses. Commands
+  for angle, raw pulse width (limited to 400 to 2600 µs), speed in degrees
+  per second, calibration, sweep and off. No pulses until the first command.
+- `tester/` and `Start_Servo_Tester.command`: page at `http://localhost:8766`
+  with a dial that draws the commanded angle, a slider, a back-and-forth test
+  and a step-by-step way to find the servo's real end points and range.
+- `README.md`: wiring (separate 5 to 6 V supply, common ground) and the usual
+  figures for this class of servo; no DM996 data sheet was found.
+- The sketch builds; the page was tried against a simulated board.
+- New simple view (`tester/simple.html`, now the first page; the full page
+  moved to `/full`): dial, slider, five angle buttons, sweep, OFF, and a
+  warning when the board restarts.
+- On the real board: the sketch answers the page. Powered from the ESP32, the
+  servo made the board restart (brownout) on each move after the first; it
+  needs its own 5 to 6 V supply. Horn angles not yet confirmed.
+
+## 2026-12-01 (12 V worm gear motor test bench)
+
+No version changes: the tank firmware and the phone app are untouched.
+
+### Motor testing
+
+- New folder `motor-testing/12V_DC_Worm_Gear_Motor_Encoder/` for the 12 V DC
+  worm gear reduction motor with encoder.
+- `Wiring_Guide.pdf` / `.html`: wiring diagram for the ESP32-S3 dev kit, an
+  L298N driver module, the 12 V supply and the motor's six wires; connection
+  list, usual wire colours and how to confirm them, L298N jumpers, test
+  commands, how to measure the counts per turn, fault finding, and the pin
+  mapping for a TB6612FNG.
+- `README.md`: what the motor is, typical figures for the JGY-370 family
+  (from seller listings, not confirmed for this unit) and how the encoder
+  count relates to the output shaft.
+- `DC_Worm_Motor_Test/`: test sketch. PWM speed on GPIO15, direction on
+  GPIO13/14, encoder on GPIO16/17. Commands for forward, reverse, stop, move
+  by angle, zero and status. The motor is off at power-up, stops after 60 s,
+  and stops when the encoder shows no movement under power.
+- Builds for the ESP32-S3. Not yet tried on hardware.
+
 ## 2026-11-27 (stepper driver wiring guide and test page)
 
 No version changes: the tank firmware and the phone app are untouched.
@@ -24,6 +69,16 @@ No version changes: the tank firmware and the phone app are untouched.
   module (RESET joined to SLEEP, MS1 and MS2 to 3V3 for 1/8 step, required
   100 µF capacitor, current-limit table). From the data sheet; not yet tried
   on hardware. The test page now also offers full, 1/2 and 1/4 step.
+- Sketch: after each move the board now reports how late its step pulses
+  were (`@timing`, shown in the test page's messages). Measured on the real
+  board: at most 15 µs late at 7.5 to 60 RPM; at 120 RPM one pulse per turn
+  was up to 0.3 ms late.
+- Test page: Reset button (stop, driver off, position zero, default speed,
+  ramp and angles; the motor setup is kept). Checked by clicking through the
+  page in a hidden browser against the real board.
+- A4988 wiring tried by the owner: the motor turns, but with vibration and
+  apparent lost steps. Pulse timing was measured and is not the cause;
+  current limit and step-size wiring still to be checked.
 
 - `TMC2209_Motor_Test`: new `h` command, a hold test that switches the driver
   on for 20 seconds without stepping and then off again by itself.

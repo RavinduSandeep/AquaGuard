@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 V Worm Gear Motor with Encoder: Wiring Guide</title>
+<style>
+  :root { --ink: #1b1f24; --muted: #5b6470; --line: #d5dae1; --soft: #f4f6f8; --warn: #9a3412; --warnbg: #fff4ec; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink); font: 15px/1.5 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 28px 20px 48px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 30px 0 8px; padding-top: 14px; border-top: 2px solid var(--line); }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 14px; }
+  .warn { background: var(--warnbg); border-left: 4px solid #ea580c; padding: 10px 14px; margin: 14px 0; }
+  .warn strong { color: var(--warn); }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+  pre { background: var(--soft); padding: 10px 12px; overflow-x: auto; border-radius: 4px; white-space: pre-wrap; }
+  code { background: var(--soft); padding: 1px 4px; border-radius: 3px; }
+  pre code { background: none; padding: 0; }
+  ol, ul { padding-left: 22px; margin: 8px 0; }
+  li { margin: 4px 0; }
+  .diagram { border: 1px solid var(--line); border-radius: 6px; padding: 6px; overflow-x: auto; }
+  svg { display: block; width: 100%; min-width: 640px; height: auto; }
+  svg text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+  @page { size: A4; margin: 14mm; }
+  @media print { main { padding: 0; max-width: none; } h2 { break-after: avoid; } table, .diagram, .warn, pre { break-inside: avoid; } svg { min-width: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>12 V Worm Gear Motor with Encoder: Wiring Guide</h1>
+  <p class="sub">ESP32-S3 dev kit, L298N motor driver module, 12 V supply, one 12 V DC worm gear reduction motor with a two-channel Hall encoder (six wires). Goes with the test sketch in <code>DC_Worm_Motor_Test/</code>.</p>
+
+  <div class="warn">
+    <strong>Before you wire anything</strong>
+    <ul>
+      <li>The motor cannot be connected straight to the ESP32. A GPIO pin gives a few milliamps at 3.3 V; the motor needs 12 V and up to about 1.5 A. It must go through a motor driver.</li>
+      <li>Wire with everything switched off: USB unplugged and the 12 V supply unplugged.</li>
+      <li>12 V goes only to the driver's 12 V terminal. Never let 12 V or 5 V touch an ESP32 pin.</li>
+      <li>Power the encoder from <strong>3V3</strong>, not 5 V. Its two signal wires go straight into the ESP32, whose pins must not see more than 3.3 V.</li>
+      <li>Wire colours differ between sellers. Check your motor's six wires (section 4) before connecting them.</li>
+      <li>This gearbox is strong and slow. Keep fingers, wires and sleeves away from the shaft, and keep the motor detached from the valve for this test.</li>
+      <li>Do not force the output shaft round by hand. A worm gearbox locks itself and forcing it can strip the gears.</li>
+    </ul>
+  </div>
+
+  <h2>1. What you need</h2>
+  <table>
+    <tr><th>Part</th><th>Notes</th></tr>
+    <tr><td>ESP32-S3 dev kit</td><td>Powered and controlled over its USB cable from the computer.</td></tr>
+    <tr><td>12 V worm gear motor with encoder</td><td>Six wires: two for the motor, four for the encoder.</td></tr>
+    <tr><td>L298N motor driver module</td><td>The common red board with a heat sink. Only one of its two channels (A) is used. Other drivers: section 9.</td></tr>
+    <tr><td>12 V DC supply, 2 A or more</td><td>Measure it with a multimeter before connecting.</td></tr>
+    <tr><td>10 kΩ resistor</td><td>Between ENA and GND. Keeps the motor off while the ESP32 starts.</td></tr>
+    <tr><td>Jumper wires, multimeter</td><td>Female-to-male wires fit the L298N header pins.</td></tr>
+  </table>
+
+  <h2>2. Wiring diagram</h2>
+  <div class="diagram">
+  <svg viewBox="0 0 1000 600" role="img" aria-label="Wiring diagram: ESP32-S3 to L298N driver, 12 V supply and worm gear motor with encoder">
+    <!-- ESP32 -->
+    <rect x="40" y="90" width="180" height="490" rx="8" fill="#eef2f7" stroke="#334155" stroke-width="2"/>
+    <text x="130" y="118" text-anchor="middle" font-size="17" font-weight="700">ESP32-S3</text>
+    <text x="130" y="138" text-anchor="middle" font-size="15">dev kit</text>
+    <text x="118" y="352" text-anchor="middle" font-size="13" fill="#5b6470">USB cable to</text>
+    <text x="118" y="369" text-anchor="middle" font-size="13" fill="#5b6470">the computer</text>
+    <text x="118" y="386" text-anchor="middle" font-size="13" fill="#5b6470">(power + commands)</text>
+    <g font-size="15" font-weight="600" text-anchor="end">
+      <text x="208" y="175">GPIO15</text>
+      <text x="208" y="217">GPIO13</text>
+      <text x="208" y="259">GPIO14</text>
+      <text x="208" y="315">GND</text>
+      <text x="208" y="425">3V3</text>
+      <text x="208" y="467">GPIO16</text>
+      <text x="208" y="509">GPIO17</text>
+      <text x="208" y="551">GND</text>
+    </g>
+
+    <!-- Driver -->
+    <text x="520" y="100" text-anchor="middle" font-size="17" font-weight="700">L298N driver module</text>
+    <text x="520" y="120" text-anchor="middle" font-size="13" fill="#5b6470">pin names as printed on the board</text>
+    <rect x="420" y="130" width="200" height="210" rx="6" fill="#fdeeee" stroke="#b91c1c" stroke-width="2"/>
+    <g font-size="15" font-weight="600">
+      <text x="434" y="175">ENA</text>
+      <text x="434" y="217">IN1</text>
+      <text x="434" y="259">IN2</text>
+      <text x="434" y="315">GND</text>
+    </g>
+    <g font-size="15" font-weight="600" text-anchor="end">
+      <text x="606" y="175">12V</text>
+      <text x="606" y="217">GND</text>
+      <text x="606" y="273">OUT1</text>
+      <text x="606" y="315">OUT2</text>
+    </g>
+    <text x="520" y="360" text-anchor="middle" font-size="12" fill="#5b6470">5V terminal, IN3, IN4, ENB, OUT3, OUT4: leave empty</text>
+    <text x="520" y="376" text-anchor="middle" font-size="12" fill="#5b6470">both GND wires go into the one GND screw terminal</text>
+
+    <!-- ENA wire + pull-down -->
+    <line x1="220" y1="170" x2="420" y2="170" stroke="#d97706" stroke-width="4"/>
+    <line x1="300" y1="170" x2="300" y2="118" stroke="#1b1f24" stroke-width="2"/>
+    <rect x="292" y="126" width="16" height="36" fill="#fff" stroke="#1b1f24" stroke-width="2"/>
+    <text x="284" y="149" text-anchor="end" font-size="13">10 kΩ</text>
+    <circle cx="300" cy="170" r="5" fill="#1b1f24"/>
+    <rect x="278" y="94" width="44" height="24" rx="12" fill="#1b1f24"/><text x="300" y="111" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">GND</text>
+    <text x="322" y="162" font-size="12">speed (PWM)</text>
+
+    <!-- IN1, IN2 -->
+    <line x1="220" y1="212" x2="420" y2="212" stroke="#15803d" stroke-width="4"/>
+    <text x="322" y="204" font-size="12">direction 1</text>
+    <line x1="220" y1="254" x2="420" y2="254" stroke="#1d4ed8" stroke-width="4"/>
+    <text x="322" y="246" font-size="12">direction 2</text>
+    <!-- logic GND -->
+    <line x1="220" y1="310" x2="420" y2="310" stroke="#1b1f24" stroke-width="4"/>
+    <text x="322" y="302" font-size="12">common ground</text>
+
+    <!-- 12 V supply -->
+    <rect x="800" y="120" width="170" height="110" rx="8" fill="#fdf1f1" stroke="#991b1b" stroke-width="2"/>
+    <text x="893" y="146" text-anchor="middle" font-size="16" font-weight="700">12 V DC supply</text>
+    <text x="814" y="175" font-size="15" font-weight="700">+ 12 V</text>
+    <text x="814" y="217" font-size="15" font-weight="700">− (negative)</text>
+    <line x1="620" y1="170" x2="800" y2="170" stroke="#dc2626" stroke-width="4"/>
+    <line x1="620" y1="212" x2="800" y2="212" stroke="#1b1f24" stroke-width="4"/>
+
+    <!-- Motor -->
+    <rect x="780" y="250" width="190" height="320" rx="8" fill="#eef7f4" stroke="#0f766e" stroke-width="2"/>
+    <text x="875" y="352" text-anchor="middle" font-size="15" font-weight="700">12 V worm gear motor</text>
+    <text x="875" y="371" text-anchor="middle" font-size="13" fill="#5b6470">with encoder, 6 wires</text>
+    <g font-size="14" font-weight="600">
+      <text x="794" y="273">Motor +</text>
+      <text x="794" y="315">Motor −</text>
+      <text x="794" y="425">Encoder power +</text>
+      <text x="794" y="467">Encoder signal A</text>
+      <text x="794" y="509">Encoder signal B</text>
+      <text x="794" y="551">Encoder GND</text>
+    </g>
+    <line x1="620" y1="268" x2="780" y2="268" stroke="#be185d" stroke-width="4"/>
+    <line x1="620" y1="310" x2="780" y2="310" stroke="#0f766e" stroke-width="4"/>
+
+    <!-- Encoder wires -->
+    <line x1="220" y1="420" x2="780" y2="420" stroke="#9333ea" stroke-width="4"/>
+    <text x="500" y="412" text-anchor="middle" font-size="12">3.3 V to the encoder (never 5 V)</text>
+    <line x1="220" y1="462" x2="780" y2="462" stroke="#ca8a04" stroke-width="4"/>
+    <text x="500" y="454" text-anchor="middle" font-size="12">encoder signal A</text>
+    <line x1="220" y1="504" x2="780" y2="504" stroke="#0891b2" stroke-width="4"/>
+    <text x="500" y="496" text-anchor="middle" font-size="12">encoder signal B</text>
+    <line x1="220" y1="546" x2="780" y2="546" stroke="#1b1f24" stroke-width="4"/>
+    <text x="500" y="538" text-anchor="middle" font-size="12">encoder ground</text>
+
+    <!-- pin dots -->
+    <g fill="#1b1f24">
+      <circle cx="220" cy="170" r="5"/><circle cx="220" cy="212" r="5"/><circle cx="220" cy="254" r="5"/><circle cx="220" cy="310" r="5"/>
+      <circle cx="220" cy="420" r="5"/><circle cx="220" cy="462" r="5"/><circle cx="220" cy="504" r="5"/><circle cx="220" cy="546" r="5"/>
+      <circle cx="420" cy="170" r="5"/><circle cx="420" cy="212" r="5"/><circle cx="420" cy="254" r="5"/><circle cx="420" cy="310" r="5"/>
+      <circle cx="620" cy="170" r="5"/><circle cx="620" cy="212" r="5"/><circle cx="620" cy="268" r="5"/><circle cx="620" cy="310" r="5"/>
+      <circle cx="800" cy="170" r="5"/><circle cx="800" cy="212" r="5"/>
+      <circle cx="780" cy="268" r="5"/><circle cx="780" cy="310" r="5"/><circle cx="780" cy="420" r="5"/><circle cx="780" cy="462" r="5"/><circle cx="780" cy="504" r="5"/><circle cx="780" cy="546" r="5"/>
+    </g>
+  </svg>
+  </div>
+  <p>The rounded <strong>GND</strong> label means "connect this point to ground". All GND points are one net: the ESP32 ground, the L298N ground, the 12 V supply negative and the encoder ground must all be joined, or neither the driver nor the encoder will work. The motor wire colours in the drawing are only for telling the lines apart; they are not your motor's colours.</p>
+
+  <h2>3. Connection list</h2>
+  <table>
+    <tr><th>#</th><th>From</th><th>To</th><th>Why</th></tr>
+    <tr><td>1</td><td>ESP32 <strong>GPIO15</strong></td><td>L298N <strong>ENA</strong> (jumper removed, section 5)</td><td>Speed. The ESP32 switches this pin on and off 20,000 times a second (PWM); the longer it is on, the faster the motor.</td></tr>
+    <tr><td>2</td><td>ESP32 <strong>GPIO13</strong></td><td>L298N <strong>IN1</strong></td><td rowspan="2">Direction. IN1 high and IN2 low is forward; the opposite is reverse; both low is off.</td></tr>
+    <tr><td>3</td><td>ESP32 <strong>GPIO14</strong></td><td>L298N <strong>IN2</strong></td></tr>
+    <tr><td>4</td><td>ESP32 <strong>GND</strong></td><td>L298N <strong>GND</strong> screw terminal</td><td>Common ground. Without it the driver cannot read the ESP32's signals.</td></tr>
+    <tr><td>5</td><td>Supply <strong>+12 V</strong></td><td>L298N <strong>12V</strong> screw terminal (also marked VS or +12V)</td><td>Motor power.</td></tr>
+    <tr><td>6</td><td>Supply <strong>negative</strong></td><td>L298N <strong>GND</strong> screw terminal (same one as wire 4)</td><td>Return for motor power.</td></tr>
+    <tr><td>7</td><td>Motor wire <strong>+</strong></td><td>L298N <strong>OUT1</strong></td><td rowspan="2">The motor. Swapping these two only reverses the direction.</td></tr>
+    <tr><td>8</td><td>Motor wire <strong>−</strong></td><td>L298N <strong>OUT2</strong></td></tr>
+    <tr><td>9</td><td>Encoder <strong>power +</strong></td><td>ESP32 <strong>3V3</strong></td><td>Powers the encoder at 3.3 V so its signals are safe for the ESP32.</td></tr>
+    <tr><td>10</td><td>Encoder <strong>GND</strong></td><td>ESP32 <strong>GND</strong></td><td>Encoder ground.</td></tr>
+    <tr><td>11</td><td>Encoder <strong>signal A</strong></td><td>ESP32 <strong>GPIO16</strong></td><td rowspan="2">Two pulse signals. Counting them gives how far the shaft turned; which one leads gives the direction.</td></tr>
+    <tr><td>12</td><td>Encoder <strong>signal B</strong></td><td>ESP32 <strong>GPIO17</strong></td></tr>
+    <tr><td>13</td><td>10 kΩ resistor</td><td>between L298N <strong>ENA</strong> and GND</td><td>Holds the driver off while the ESP32 is starting or being programmed. Without it an unconnected ENA counts as "on".</td></tr>
+  </table>
+  <p><strong>Leave empty:</strong> the L298N's 5V screw terminal, IN3, IN4, ENB, OUT3 and OUT4.</p>
+  <p>On the ESP32-S3 dev kit use the pins labelled <strong>13</strong>, <strong>14</strong>, <strong>15</strong>, <strong>16</strong>, <strong>17</strong>, <strong>3V3</strong> and <strong>GND</strong>. These are GPIO numbers, not positions counted along the header. Any GND pin will do.</p>
+
+  <h2>4. The motor's six wires</h2>
+  <p>The usual colours on these motors are below, but sellers differ, so treat the table as a first guess and confirm it.</p>
+  <table>
+    <tr><th>Usual colour</th><th>Function</th><th>Goes to</th></tr>
+    <tr><td>Red</td><td>Motor +</td><td>L298N OUT1</td></tr>
+    <tr><td>White</td><td>Motor −</td><td>L298N OUT2</td></tr>
+    <tr><td>Blue</td><td>Encoder power + (3.3 V to 5 V)</td><td>ESP32 3V3</td></tr>
+    <tr><td>Black</td><td>Encoder GND</td><td>ESP32 GND</td></tr>
+    <tr><td>Yellow</td><td>Encoder signal A</td><td>ESP32 GPIO16</td></tr>
+    <tr><td>Green</td><td>Encoder signal B</td><td>ESP32 GPIO17</td></tr>
+  </table>
+  <p><strong>How to confirm:</strong></p>
+  <ol>
+    <li>Look at the small round circuit board on the back of the motor. The pads next to the connector are often labelled, for example <code>M+</code> / <code>M1</code>, <code>GND</code>, <code>A</code> / <code>C1</code>, <code>B</code> / <code>C2</code>, <code>VCC</code> / <code>3.3V</code>, <code>M−</code> / <code>M2</code>. The printing on the board wins over any colour table.</li>
+    <li>No labels: the two motor wires are the ones whose pads join the motor's two metal tabs. With a multimeter on resistance, with nothing else connected, they are the only pair that reads a steady few ohms to a few tens of ohms.</li>
+    <li>Check the seller's listing picture for the other four. If you cannot tell which is encoder power and which is encoder GND, do not guess: connecting them the wrong way round can destroy the encoder.</li>
+  </ol>
+  <p>Getting A and B the wrong way round does no harm. The count simply runs backwards and the sketch tells you to swap them.</p>
+
+  <h2>5. Setting up the L298N</h2>
+  <ul>
+    <li><strong>ENA jumper: remove it.</strong> With the jumper on, the motor always gets full power and the ESP32 cannot set the speed. Under the jumper are two pins: one is ENA, the other is 5 V. Connect GPIO15 to the <strong>ENA</strong> pin only. It is the one in line with IN1 to IN4. To be sure, power the board with 12 V and measure each pin to GND: the one showing 5 V is <em>not</em> the one to use. Putting 5 V into GPIO15 can damage the ESP32.</li>
+    <li><strong>5V-EN (regulator) jumper: leave it on.</strong> It lets the board make its own 5 V for its chip from the 12 V supply. The 5V screw terminal is then an output; leave it empty.</li>
+    <li><strong>ENB jumper:</strong> leave as it is. Channel B is not used.</li>
+    <li>The L298N loses about 2 V inside, so the motor gets about 10 V and turns a little slower than its rated speed. That is normal. The heat sink gets warm.</li>
+  </ul>
+
+  <h2>6. Switching on, in order</h2>
+  <ol>
+    <li>Check every connection against the list with the power off.</li>
+    <li>Plug the ESP32 into the computer by USB and upload the sketch (section 7).</li>
+    <li>Then switch on the 12 V supply. The motor must stay still.</li>
+    <li>To switch off: 12 V first, USB last.</li>
+  </ol>
+
+  <h2>7. Running the test</h2>
+  <p>Upload the sketch and open the serial monitor (115200 baud) from the sketch folder:</p>
+<pre><code>cd ~/Desktop/AquaGuard/motor-testing
+cd 12V_DC_Worm_Gear_Motor_Encoder/DC_Worm_Motor_Test
+~/Desktop/AquaGuard/.work/motor-test-tools/bin/pio run -t upload
+~/Desktop/AquaGuard/.work/motor-test-tools/bin/pio device monitor</code></pre>
+  <p>Uploading replaces whatever is on the board, including the tank firmware. The sketch also opens in the Arduino IDE (board "ESP32S3 Dev Module", ESP32 core version 3 or newer).</p>
+  <p>Type a command and press Enter:</p>
+  <table>
+    <tr><th>Command</th><th>What happens</th></tr>
+    <tr><td><code>f 40</code></td><td>Forward at 40 % power. <code>f</code> alone means 50 %. The power ramps up over about half a second.</td></tr>
+    <tr><td><code>r 40</code></td><td>The same in reverse.</td></tr>
+    <tr><td><code>s</code></td><td>Stop.</td></tr>
+    <tr><td><code>p</code></td><td>Print the position count once.</td></tr>
+    <tr><td><code>z</code></td><td>Set the position count to zero.</td></tr>
+    <tr><td><code>n 4400</code></td><td>Tell the sketch how many counts make one turn of the output shaft (section 8). After this, angles and RPM are shown.</td></tr>
+    <tr><td><code>m 90 40</code></td><td>Turn the output shaft by 90° at 40 % power, then stop. A negative angle turns the other way. Needs <code>n</code> first.</td></tr>
+    <tr><td><code>x 0</code> / <code>x 1</code></td><td>Switch the no-movement protection off / on.</td></tr>
+    <tr><td><code>?</code></td><td>Show the commands.</td></tr>
+  </table>
+  <p>While the motor turns, a line with the power, the count and the speed is printed twice a second.</p>
+  <p><strong>What the sketch does to protect the motor:</strong> the motor is off at power-up; it stops after 60 seconds of turning; and it stops if it is given 30 % power or more and the encoder shows no movement for 1.5 seconds (motor blocked, no 12 V, or encoder not connected). If you want to try the motor before the encoder is wired, type <code>x 0</code> first and watch the motor yourself.</p>
+  <p><strong>A sensible first run:</strong></p>
+  <ol>
+    <li><code>x 0</code>, then <code>f 40</code>. The shaft should turn slowly. <code>s</code> to stop. If it only hums, try <code>f 60</code>: a geared motor needs some power before it starts.</li>
+    <li><code>r 40</code>, then <code>s</code>. It should turn the other way.</li>
+    <li><code>x 1</code>, <code>z</code>, then <code>f 40</code>. The count on the screen should go up steadily. In reverse it should go down. If it goes the wrong way, swap the wires on GPIO16 and GPIO17. If it stays at zero, see section 10.</li>
+  </ol>
+
+  <h2>8. Finding the counts per turn</h2>
+  <p>The encoder sits on the motor's own shaft, before the gearbox, so one turn of the output shaft gives many counts:</p>
+<pre><code>counts per output turn = encoder pulses per motor turn × 4 × gear ratio</code></pre>
+  <p>The "× 4" is because the sketch counts every edge of both signals. Encoders on these motors usually give 11 pulses per motor turn, so with, for example, a 1:100 gearbox that would be 11 × 4 × 100 = 4400. Your motor's gear ratio depends on its speed version, and the pulse number is not confirmed for your unit, so measure it:</p>
+  <ol>
+    <li>Put a mark on the output shaft (a piece of tape) and a matching mark on the gearbox.</li>
+    <li>Type <code>z</code>, then <code>f 40</code>.</li>
+    <li>Count ten full turns of the mark and type <code>s</code> as it lines up for the tenth time.</li>
+    <li>Type <code>p</code> and divide the count by 10. Enter the result with <code>n</code>, for example <code>n 4400</code>.</li>
+    <li>Check it: <code>z</code>, then <code>m 360 40</code>. The mark should come back to where it started.</li>
+  </ol>
+  <p>The number is not saved; enter it again after the board restarts.</p>
+
+  <h2>9. Other drivers</h2>
+  <table>
+    <tr><th>Driver</th><th>Wiring</th><th>Sketch</th></tr>
+    <tr><td><strong>TB6612FNG</strong> (small, runs cool, loses much less voltage)</td><td>GPIO15 → PWMA, GPIO13 → AIN1, GPIO14 → AIN2, 3V3 → VCC <em>and</em> STBY, GND → GND, 12 V → VM, motor on AO1 and AO2. Encoder as above. Rated 1.2 A continuous, so check the motor's stall current.</td><td>No change.</td></tr>
+    <tr><td><strong>BTS7960 / IBT-2</strong>, <strong>DRV8871</strong>, <strong>MX1508</strong> and other drivers with only two PWM inputs</td><td>Different control scheme (PWM on the direction pins, no separate speed pin).</td><td>Needs a small change. Not covered here.</td></tr>
+    <tr><td>A relay module</td><td>On / off only: no speed control and hard on the gearbox.</td><td>Not suitable.</td></tr>
+  </table>
+
+  <h2>10. Fault finding</h2>
+  <p>Use a multimeter on DC volts, black probe on the L298N GND terminal.</p>
+  <table>
+    <tr><th>#</th><th>Symptom</th><th>Check</th></tr>
+    <tr><td>1</td><td>Nothing happens, the L298N's light is off</td><td>12V terminal to GND should read about 12 V. Check the supply, its polarity and the 5V-EN jumper.</td></tr>
+    <tr><td>2</td><td>Light on, motor does not turn on <code>f 60</code></td><td>During <code>f 100</code> (after <code>x 0</code>): IN1 should read 3.3 V, IN2 0 V and ENA 3.3 V. If one is wrong, that wire is on the wrong pin. If all three are right, measure OUT1 to OUT2: about 10 V means the driver works and the motor wires are the problem.</td></tr>
+    <tr><td>3</td><td>Motor runs at full speed as soon as 12 V is on</td><td>The ENA jumper is still fitted, or the 10 kΩ resistor is missing and GPIO15 is not connected.</td></tr>
+    <tr><td>4</td><td>Motor turns, count stays at 0, sketch stops after 1.5 s</td><td>Encoder power: 3.3 V between the encoder's power and GND wires? Then measure signal A to GND while turning slowly: it should flicker or read about 1.6 V. Check that A and B are on GPIO16 and GPIO17.</td></tr>
+    <tr><td>5</td><td>Count changes by only 1 or 2 back and forth</td><td>Only one of the two signal wires is connected.</td></tr>
+    <tr><td>6</td><td>Count goes down on <code>f</code></td><td>Swap the wires on GPIO16 and GPIO17 (or swap the two motor wires).</td></tr>
+    <tr><td>7</td><td>The ESP32 restarts or disconnects when the motor starts</td><td>A ground wire is missing, or the supply is too weak. Keep the motor wires away from the USB cable.</td></tr>
+    <tr><td>8</td><td>Motor hums at low power but does not start</td><td>Normal below roughly 20 % to 30 %. Use more power.</td></tr>
+  </table>
+
+  <p class="sub" style="margin-top:28px">Status (1 December 2026): the sketch builds for the ESP32-S3. The wiring follows the L298N data sheet and the usual layout of these modules and motors, but nothing in this guide has been tried on real hardware yet, and the motor's exact model, gear ratio, wire colours and encoder pulse count have not been confirmed.</p>
+</main>
+</body>
+</html>
