@@ -624,3 +624,161 @@ export function formatUtcOffset(minutes: number): string {
 export function pinLooksValid(pin: string): boolean {
   return /^\d{4,8}$/.test(pin);
 }
+
+// ------------------------------------------------------- level and signal
+
+export type LevelState = 'unknown' | 'critical' | 'low' | 'normal' | 'full';
+
+/**
+ * Which band the level is in. `critical` is the very-low mark (the low-level
+ * fill point when it is set, otherwise 15 %); `low` is at or below the start
+ * point; `full` is at or above the stop point.
+ */
+export function levelState(percent: number | undefined, current: boolean, start?: number, stop?: number, critical = DEFAULT_LOW_LEVEL): LevelState {
+  if (!current || percent === undefined) return 'unknown';
+  if (percent <= critical) return 'critical';
+  if (percent <= (start ?? 30)) return 'low';
+  if (percent >= (stop ?? 95)) return 'full';
+  return 'normal';
+}
+
+export const LEVEL_STATE_LABEL: Record<LevelState, string> = {
+  unknown: 'Level unknown',
+  critical: 'Very low',
+  low: 'Low',
+  normal: 'Normal',
+  full: 'Full',
+};
+
+export function levelTone(state: LevelState): Tone {
+  return ({ unknown: 'muted', critical: 'bad', low: 'warn', normal: 'ok', full: 'info' } as const)[state];
+}
+
+/** Wi-Fi signal at the unit as 0..4 bars with a word for it. */
+export function wifiQuality(rssi: number | undefined): { bars: number; label: string } {
+  if (rssi === undefined || !Number.isFinite(rssi) || rssi >= 0) return { bars: 0, label: 'Unknown' };
+  if (rssi >= -55) return { bars: 4, label: 'Excellent' };
+  if (rssi >= -67) return { bars: 3, label: 'Good' };
+  if (rssi >= -75) return { bars: 2, label: 'Fair' };
+  if (rssi >= -85) return { bars: 1, label: 'Weak' };
+  return { bars: 0, label: 'Very weak' };
+}
+
+/** How an event in the unit's log should be marked. */
+export function eventTone(event: string): Tone {
+  if (/FAULT_RAISED|EMERGENCY|TIMEOUT|NO_PROGRESS_STOP|LOCKOUT|WRITE_FAILED|^FAULT$/.test(event)) return 'bad';
+  if (/WARNING|DENIED|REJECTED|DISARMED|INVALID|RETRY|PIN_LOCKED/.test(event)) return 'warn';
+  if (/FILL_COMPLETE|FAULTS_CLEARED|ARMED|ACKNOWLEDGED/.test(event)) return 'ok';
+  if (/FILL|MANUAL_OPEN/.test(event)) return 'info';
+  return 'muted';
+}
+
+export type EventGroup = 'alerts' | 'fills' | 'system';
+export function eventGroup(event: string): EventGroup {
+  const tone = eventTone(event);
+  if (tone === 'bad' || tone === 'warn') return 'alerts';
+  return /FILL|MANUAL_OPEN/.test(event) ? 'fills' : 'system';
+}
+
+/** "just now", "4 min ago", "3 h ago", "2 d ago". */
+export function formatAgo(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 10) return 'just now';
+  if (s < 60) return `${s} s ago`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 172_800) return `${Math.floor(s / 3600)} h ago`;
+  return `${Math.floor(s / 86_400)} d ago`;
+}
+
+// ---------------------------------------------------- water use (estimates)
+// Everything here is worked out from the recorded level samples only. The
+// unit has no flow sensor: water used while the valve is open cannot be seen
+// and is left out, so these figures are a lower estimate.
+
+/** One period the valve was commanded open, read from the samples. */
+export type Fill = { start: number; end: number; from: number; to: number; running: boolean };
+
+export function fillsFrom(points: HistoryPoint[]): Fill[] {
+  const fills: Fill[] = [];
+  const last = points[points.length - 1];
+  for (const run of splitAtGaps(points)) {
+    let open: HistoryPoint | null = null;
+    for (let i = 0; i < run.length; i++) {
+      const p = run[i];
+      if (p.v && !open) open = p;
+      const closing = open && (!p.v || i === run.length - 1);
+      if (open && closing) {
+        fills.push({ start: open.t, end: p.t, from: open.p, to: p.p, running: p.v === 1 && p === last });
+        open = null;
+      }
+    }
+  }
+  return fills;
+}
+
+type Drop = { t: number; ms: number; drop: number };
+
+/** Level change between neighbouring samples while the valve stayed closed. */
+function closedSteps(points: HistoryPoint[]): Drop[] {
+  const steps: Drop[] = [];
+  for (const run of splitAtGaps(points)) {
+    for (let i = 1; i < run.length; i++) {
+      if (run[i - 1].v || run[i].v) continue;
+      steps.push({ t: run[i].t, ms: run[i].t - run[i - 1].t, drop: run[i - 1].p - run[i].p });
+    }
+  }
+  return steps;
+}
+
+export type DayUse = { dayStart: number; percent: number };
+
+/**
+ * Level drop per calendar day at the given UTC offset, valve closed only.
+ * Rises and falls are added with their sign so sensor jitter cancels out; a
+ * day that ends up negative counts as zero.
+ */
+export function usageByDay(points: HistoryPoint[], utcOffsetMinutes: number): DayUse[] {
+  const shift = utcOffsetMinutes * 60_000;
+  const days = new Map<number, number>();
+  for (const step of closedSteps(points)) {
+    const key = Math.floor((step.t + shift) / 86_400_000);
+    days.set(key, (days.get(key) ?? 0) + step.drop);
+  }
+  return [...days.entries()].sort((a, b) => a[0] - b[0]).map(([key, percent]) => ({ dayStart: key * 86_400_000 - shift, percent: Math.max(0, percent) }));
+}
+
+/**
+ * Average fall of the level in % per hour while the valve was closed, over
+ * samples newer than `sinceMs`. null when under an hour of such samples
+ * exists or the level did not fall.
+ */
+export function drainRate(points: HistoryPoint[], sinceMs = 0): number | null {
+  let ms = 0;
+  let drop = 0;
+  for (const step of closedSteps(points)) {
+    if (step.t < sinceMs) continue;
+    ms += step.ms;
+    drop += step.drop;
+  }
+  if (ms < 3_600_000 || drop <= 0) return null;
+  return drop / (ms / 3_600_000);
+}
+
+/** The hour of the day (0..23, at the given UTC offset) in which the level fell most. */
+export function peakHour(points: HistoryPoint[], utcOffsetMinutes: number): { hour: number; share: number } | null {
+  const hours = new Array<number>(24).fill(0);
+  for (const step of closedSteps(points)) {
+    const local = new Date(step.t + utcOffsetMinutes * 60_000);
+    hours[local.getUTCHours()] += step.drop;
+  }
+  const total = hours.reduce((sum, h) => sum + Math.max(0, h), 0);
+  if (total < 1) return null;
+  const hour = hours.indexOf(Math.max(...hours));
+  return { hour, share: Math.max(0, hours[hour]) / total };
+}
+
+/** 14 -> "2 pm to 3 pm". */
+export function formatHourSpan(hour: number): string {
+  const name = (h: number) => `${h % 12 === 0 ? 12 : h % 12} ${h % 24 < 12 ? 'am' : 'pm'}`;
+  return `${name(hour)} to ${name((hour + 1) % 24)}`;
+}

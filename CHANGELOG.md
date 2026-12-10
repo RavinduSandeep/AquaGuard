@@ -5,6 +5,203 @@ Each program has its own version number (see `versions.json`). Versions follow
 changes that break compatibility. The data schema number goes up whenever the
 shape of the data shared by the unit, Firebase and the app changes.
 
+## 2026-12-09 (clamp-on DM996 actuator with manual release)
+
+### Mechanical design prototype 0.2.0
+
+- New `designs/DM996_Clamp_On_Manual_Override_V2/` follows the user's reference
+  photo with a protected motor case, pipe-mounted bracket and retained factory
+  valve lever. The first design remains available as an earlier prototype.
+- A freely rotating external arm is locked to the motor-side clutch core by a
+  retained 5 mm steel pull pin. Removing it permits manual opening or closing
+  with the housing fitted; two pointers show the alignment for reconnection.
+- Adjustable V saddle for 16–32 mm pipe OD, twin steel bands, 46 mm height
+  travel, +/-8 mm foot alignment and 36–68 mm follower reach. Padded grip
+  screws accommodate the stated 8–22 mm lever-width starting envelope.
+- Separate printable actuator parts, six fit tests, regenerated individual
+  controller/power/sensor cases, two assembled references, an interactive
+  AUTO/MANUAL viewer, editable CAD, hardware list and installation guide.
+- Single-solid mesh checks, both gear pairs and sampled AUTO/MANUAL motion
+  checks are recorded. No physical print, actual fitting, load, life or
+  weather-protection test has been completed. Manual release is not automatic
+  fail-closed protection; no production firmware or interlock wiring changed.
+- Firmware, phone app and data schema versions are unchanged by this design work.
+
+## 2026-12-09 (DM996 actuator and component cases)
+
+### Mechanical design prototype 0.1.0
+
+- New `designs/DM996_Half_Inch_Valve_Actuator/` package: separate printable
+  solids, five fit coupons, an assembled reference, an interactive 3D viewer,
+  editable constructive CAD and dimension settings.
+- Module-2 20T/36T gears provide an ideal 1.8:1 ratio (162 degrees of servo
+  movement for 90 degrees at the valve), with a 28T/28T alternative. Three
+  6001 bearings support the journals; a steel hex shaft, replaceable stem
+  socket, padded V clamp and M5 rods provide a serviceable adjustable frame.
+- Separate controller, low-voltage power/relay and roof-sensor cases, each
+  with its own lid and slotted board tray. Optional gaskets and panel lid
+  are explicitly unverified; no ingress rating is claimed.
+- Internet references, component assumptions, a measurement sheet, print
+  guidance and hardware quantities are documented. The user confirmed DM996;
+  exact valve, mounting pattern and board variants still require measurement.
+- Geometry and slicer checks are included. No physical printing, fit, torque,
+  lifetime or enclosure test has been performed. The guide explains that a
+  servo ball valve does not preserve the original normally closed valve's
+  power-off behavior. Production firmware and interlocks were not changed.
+- No firmware, app or schema version changes for these mechanical assets.
+
+## 2026-12-09 (app redesign)
+
+### Phone app 0.9.0
+
+- New design system in `src/ui.tsx`: colour, type, spacing, radius, shadow
+  and motion values in one place, light and dark, with shared buttons,
+  fields, switches, segmented controls, notices, chips, sheets, toasts,
+  skeletons and empty states.
+- New navigation: **Dashboard, Analytics, Automation, Activity, Settings**.
+  A bottom bar on phones (with the safe area respected); a sidebar that
+  folds to icons from 920 px wide, with two-column pages.
+- Dashboard: an animated tank (`src/Tank.tsx`) whose water height follows
+  the reported level, with start, stop and low marks and a level band
+  (very low, low, normal, full, unknown). The surface only moves while the
+  reading is live; a stale reading is drawn grey and labelled. Valve on /
+  off, the automatic-filling switch, alerts with Acknowledge and Mute, the
+  filling plan and system health are on the same screen.
+- Analytics (was History): day, week and month ranges, plus estimates from
+  the level samples: water used, average a day, use per day, refill list,
+  busiest hour and time until the start level. Water used during a refill
+  cannot be seen without a flow sensor and is left out; this is stated on
+  the screen.
+- Automation (was Control): mode, a picture of the fill rule, filling
+  times, manual open and close, alarms, and the limits that always apply.
+- Activity: current faults and warnings, the event log with filters and
+  severity marks, and the maintenance logbook.
+- Settings: device and connection details with Wi-Fi strength, help when
+  the unit is not reporting, diagnostics, unit settings (technical groups
+  under "advanced"), versions and safety notes.
+- Confirmations, the settings PIN and the unit list are bottom sheets on a
+  phone and dialogs on a wide screen. The unit's answer to a request is
+  shown as a message; a second request cannot be sent while one is waiting.
+- Motion (page fade, water level, live dot, flow drops) stops when the
+  system's reduced-motion setting is on.
+- New tested helpers in `src/logic.ts`: `levelState`, `wifiQuality`,
+  `eventTone`, `formatAgo`, `fillsFrom`, `usageByDay`, `drainRate`,
+  `peakHour`. 37 tests pass.
+- Unchanged: every request to the unit, the Firebase data layout, sign-in,
+  the demo, and the rule that the app only ever shows what the unit reports.
+- Not done: installable web app (manifest, offline cache), and the unit's
+  own local page.
+- Checked in a desktop browser with the demo unit at 320, 390, 430, 768,
+  860 and 1024 px and a full window, light and dark. Not run against a real
+  unit, on a phone, or in Expo Go.
+
+### Firmware
+
+- No change (0.7.0). Data schema stays 4.
+
+## 2026-12-03 (DM996 servo test bench)
+
+No version changes: the tank firmware and the phone app are untouched.
+
+### Motor testing
+
+- New folder `motor-testing/DM996_Servo/`.
+- `DM996_Servo_Test/`: sketch. Servo signal on GPIO13, 50 Hz pulses. Commands
+  for angle, raw pulse width (limited to 400 to 2600 µs), speed in degrees
+  per second, calibration, sweep and off. No pulses until the first command.
+- `tester/` and `Start_Servo_Tester.command`: page at `http://localhost:8766`
+  with a dial that draws the commanded angle, a slider, a back-and-forth test
+  and a step-by-step way to find the servo's real end points and range.
+- `README.md`: wiring (separate 5 to 6 V supply, common ground) and the usual
+  figures for this class of servo; no DM996 data sheet was found.
+- The sketch builds; the page was tried against a simulated board.
+- New simple view (`tester/simple.html`, now the first page; the full page
+  moved to `/full`): dial, slider, five angle buttons, sweep, OFF, and a
+  warning when the board restarts.
+- On the real board: the sketch answers the page. Powered from the ESP32, the
+  servo made the board restart (brownout) on each move after the first; it
+  needs its own 5 to 6 V supply. Horn angles not yet confirmed.
+
+## 2026-12-01 (12 V worm gear motor test bench)
+
+No version changes: the tank firmware and the phone app are untouched.
+
+### Motor testing
+
+- New folder `motor-testing/12V_DC_Worm_Gear_Motor_Encoder/` for the 12 V DC
+  worm gear reduction motor with encoder.
+- `Wiring_Guide.pdf` / `.html`: wiring diagram for the ESP32-S3 dev kit, an
+  L298N driver module, the 12 V supply and the motor's six wires; connection
+  list, usual wire colours and how to confirm them, L298N jumpers, test
+  commands, how to measure the counts per turn, fault finding, and the pin
+  mapping for a TB6612FNG.
+- `README.md`: what the motor is, typical figures for the JGY-370 family
+  (from seller listings, not confirmed for this unit) and how the encoder
+  count relates to the output shaft.
+- `DC_Worm_Motor_Test/`: test sketch. PWM speed on GPIO15, direction on
+  GPIO13/14, encoder on GPIO16/17. Commands for forward, reverse, stop, move
+  by angle, zero and status. The motor is off at power-up, stops after 60 s,
+  and stops when the encoder shows no movement under power.
+- Builds for the ESP32-S3. Not yet tried on hardware.
+
+## 2026-11-27 (stepper driver wiring guide and test page)
+
+No version changes: the tank firmware and the phone app are untouched.
+
+### Firmware examples
+
+- `TMC2209_Motor_Test`: new test page for the computer (`tester/index.html`,
+  served by `tester/server.py`, started with `Start_Motor_Tester.command`).
+  Speed in RPM, ramp, move by angle, go to an angle, continuous turning with
+  live speed change, back-and-forth test, STOP.
+- Sketch: `@move`, `@run`, `@stop`, `@keep`, `@zero`, `@status`, `@watch`
+  line commands with speed ramps, a position count, a 20000 pulses/s limit, a
+  time limit on continuous turning and a 2 minute idle switch-off. The single
+  keys work as before. Checked by a simulated run (66 checks) and by real
+  moves on the board through the page server. Speeds above 120 RPM not tried.
+- New `Wiring_Guide_A4988.pdf` / `.html`: the same guide for an A4988 driver
+  module (RESET joined to SLEEP, MS1 and MS2 to 3V3 for 1/8 step, required
+  100 µF capacitor, current-limit table). From the data sheet; not yet tried
+  on hardware. The test page now also offers full, 1/2 and 1/4 step.
+- Sketch: after each move the board now reports how late its step pulses
+  were (`@timing`, shown in the test page's messages). Measured on the real
+  board: at most 15 µs late at 7.5 to 60 RPM; at 120 RPM one pulse per turn
+  was up to 0.3 ms late.
+- Test page: Reset button (stop, driver off, position zero, default speed,
+  ramp and angles; the motor setup is kept). Checked by clicking through the
+  page in a hidden browser against the real board.
+- A4988 wiring tried by the owner: the motor turns, but with vibration and
+  apparent lost steps. Pulse timing was measured and is not the cause;
+  current limit and step-size wiring still to be checked.
+
+- `TMC2209_Motor_Test`: new `h` command, a hold test that switches the driver
+  on for 20 seconds without stepping and then off again by itself.
+- New `Wiring_Guide.pdf` / `Wiring_Guide.html` in the sketch folder: wiring
+  diagram for the ESP32-S3, FYSETC Silent2209 V3.0 and 12 V supply, a
+  connection list and a fault-finding table.
+- Checked by a simulated run (32 checks) and on the real ESP32-S3: `f`, `r`,
+  `h`, `s` and `?` all answer correctly. The motor stayed limp on the first
+  try; after rewiring to the guide the owner confirmed that the unloaded
+  motor turns in both directions (without the optional STEP pull-down). Not
+  yet tried on the valve.
+
+## 2026-11-26 (stepper driver bench-test sketch)
+
+No version changes: the tank firmware and the phone app are untouched.
+
+### Firmware examples
+
+- New standalone sketch `firmware/examples/TMC2209_Motor_Test`: STEP/DIR jog
+  test for a TMC2209 driver on GPIO13/14/15, driver disabled unless a jog is
+  running.
+- Fix: messages and commands now work on both USB sockets of the dev kit.
+  Before, they only used the native USB socket, so a board plugged in through
+  the UART/COM socket showed nothing.
+- Checked by building, by a simulated run on the computer (pulse count,
+  timing, driver off at power-up and after each jog, stop, clock rollover),
+  and on a real ESP32-S3 dev kit for start-up, `?` and `s`. Not yet tried
+  with a real driver and motor.
+
 ## 2026-11-19 (diagram and valve buttons)
 
 ### Firmware 0.7.0

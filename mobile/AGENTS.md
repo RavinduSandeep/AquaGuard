@@ -26,14 +26,22 @@ Run typecheck and tests before declaring a task done.
 ## Structure
 
 - `App.tsx`: sign-in, device pairing, the saved list of units (switcher in
-  `src/screens/Units.tsx`), and a simple state-driven tab bar. There
-  are six flat tabs and no deep links, so Expo Router is deliberately not used.
+  `src/screens/Units.tsx`) and the navigation shell: a bottom bar on phones,
+  a sidebar from 920 px wide. Five state-driven screens and no deep links,
+  so Expo Router is deliberately not used.
 - `src/logic.ts`: pure helpers (no React Native or Firebase imports) so they
   run under `node --test`. Put new testable logic here.
 - `src/data.ts`: Firebase hooks and requests. `src/firebase.ts`: connection.
 - `src/demo.ts`: simulated unit for demo mode. Every hook and request in
   `data.ts` branches to it when `demoActive()`; keep the two in step.
-- `src/screens/`: one file per tab. `src/ui.tsx`: theme and shared components.
+- `src/screens/`: one file per screen (Dashboard, Analytics, Automation,
+  Activity, Settings), plus Schedule (filling times), Logbook, SystemDiagram
+  and Units, which those screens show.
+- `src/ui.tsx`: the design system. Colour, type, spacing, radius and motion
+  tokens and every shared component. Screens take colours and sizes from
+  here; do not hard-code new ones in a screen.
+- `src/Tank.tsx`: the animated tank. `src/command.tsx`: `useCommand`, the one
+  way a screen sends a request and shows the unit's answer.
 - `src/version.ts`, the `version` in `package.json` and `app.json`: generated
   by `node ../scripts/sync-versions.mjs` from the root `versions.json`. Do not
   edit them by hand.
@@ -44,6 +52,9 @@ Run typecheck and tests before declaring a task done.
   SafetyManager decides. Show the unit's refusal reason to the user.
 - Never show a level as current when the unit is offline or the reading is
   stale (`levelIsCurrent`).
+- Never change what is shown because a request was sent. Show "waiting",
+  then let the unit's next report change the screen.
+- Animation must stop under the reduced-motion setting (`useReducedMotion`).
 - Only libraries that work in Expo Go (no custom native code), so the app can
   be run on a phone with no paid developer account.
 - Do not create or edit `ios/` or `android/` by hand.

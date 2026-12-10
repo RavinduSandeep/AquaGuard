@@ -184,7 +184,7 @@ the last report before a sleep. It is an optional addition, so the schema
 number is unchanged.
 
 `status.schema` carries the data schema version (currently 1). The app warns
-on its About tab when the unit and the app disagree.
+under Settings → About when the unit and the app disagree.
 
 ## Remote command safety
 
@@ -211,7 +211,7 @@ npx firebase-tools emulators:exec --only database --project demo-aquaguard "node
 
 This test has not been run yet (no Java on the development machine), so run it
 once, or use the **Rules Playground** in the console, before relying on the
-rules. A quick manual check: signed in as the owner in the app, the Tank tab
+rules. A quick manual check: signed in as the owner in the app, the Dashboard
 shows data; a second account that is not in `members` gets a "not a member"
 message.
 

@@ -3,28 +3,37 @@
 One codebase for **Android, iOS and web** (Expo / React Native, TypeScript).
 It shows the tank from anywhere through Firebase and is where you enter data.
 
-Version: see [`../versions.json`](../versions.json) (`mobile`). The app's About
-tab shows the app version, the unit's firmware version and the data schema of both.
+Version: see [`../versions.json`](../versions.json) (`mobile`). Settings → About
+shows the app version, the unit's firmware version and the data schema of both.
 
-> **Status:** type-checks and passes its 21 unit tests. The screens were
-> checked in a browser with sample data, and the Tank and Control tabs were
-> seen showing live data from a bench-test unit. Saving settings or filling
-> times to a real unit has not been confirmed yet.
+> **Status:** type-checks and passes its 37 unit tests. Version 0.9.0 is a
+> full redesign; its screens were checked in a desktop browser with the demo
+> unit at phone, tablet and desktop widths, in light and dark. It has not yet
+> been run against a real unit, on a real phone, or in Expo Go.
 
-## Tabs
+## Screens
 
-| Tab | What it does |
+On a phone the five screens are in a bar along the bottom; from 920 px wide
+they are in a sidebar on the left that folds to icons.
+
+| Screen | What it does |
 |---|---|
-| **Tank** | Level, a live diagram of the installation, **Valve on / off**, estimated litres, state banner, float / emergency stop / K1, reading age |
-| **History** | Level chart for 24 hours, 3 days or 7 days with fill periods shaded, table view, event list |
-| **Control** | Close, **filling times**, mode, time-limited manual open, acknowledge, mute. The unit decides and its refusal reason is shown |
-| **Settings** | Data entry for tank name, capacity, thresholds, fill supervision, indication. Calibration is read-only here. Saving asks for the settings PIN |
-| **Logbook** | Data entry for monthly and quarterly checks, notes, and the installation record |
-| **About** | Versions, connection state, sign out |
+| **Dashboard** | The tank with its level, litres and level band; what the unit is doing; **valve on / off**; the automatic-filling switch; faults and warnings with Acknowledge and Mute; today's filling plan; system health; the live diagram |
+| **Analytics** | Level chart for a day, a week or a month with fill periods shaded; estimated water used, average a day, use per day, refills, busiest hour; the samples as a list |
+| **Automation** | Mode, a picture of the fill rule, **filling times**, time-limited manual open, close, acknowledge, mute, and the limits that always apply. The unit decides and its refusal reason is shown |
+| **Activity** | Faults and warnings now, the unit's event log with filters, and the maintenance logbook with the installation record |
+| **Settings** | Device and connection (Wi-Fi strength, last report, firmware), help when the unit is not reporting, diagnostics, unit settings (saving asks for the settings PIN; calibration is read-only), versions, sign out |
+
+The water-use figures are estimates from the fall of the level while the
+valve is closed. The unit has no flow sensor, so water used during a refill
+is not counted.
+
+The look of the app (colours, type sizes, spacing, shared components) is
+defined in `src/ui.tsx`; screens do not set their own.
 
 ### The diagram and the valve buttons
 
-The Tank tab opens with a picture of the installation: water line, valve,
+The Dashboard has a picture of the installation (under "How it is connected"): water line, valve,
 tank, the ultrasonic level sensor, the float switch and the controller. The
 tank shows the level and the start, stop and low marks. While the valve is
 commanded open the pipe is drawn with moving water; this follows the command,
@@ -33,7 +42,7 @@ and what it reports now.
 
 **Valve on** and **Valve off** work in any mode and outside the filling
 times, and leave the mode and the filling times as they are. On is the unit's
-time-limited manual fill (the "Manual open time" on the Settings tab, 1 to 15
+time-limited manual fill (the "Manual open limit" in the unit settings, 1 to 15
 minutes): it also stops at the stop level and every interlock stays active.
 Off in Auto pauses automatic filling for the unit's retry time (30 minutes by
 default) or until the next filling time starts. Only the owner's requests are
@@ -41,7 +50,7 @@ accepted. This needs firmware 0.7.0 or later.
 
 ### Filling times and the settings PIN
 
-On the Control tab, switch on **Fill only when the supply is on**. The week
+On the Automation screen, switch on **Fill only when the supply is on**. The week
 is listed Monday to Sunday with a bar for each day; tap a day to enter its
 start time the way an alarm clock does (hour, minute, AM or PM), or switch
 that day off. **Valve on time** is one length for every day (typed in hours
@@ -54,7 +63,7 @@ level is at or below the start point. **Every day**, **Mon to Fri** and
 
 **Fill at any time when the tank is very low** (15 % by default, in steps of
 5 %) lets the unit fill outside the filling times when the level drops that
-far. The Tank tab shows the low level as a third mark on the tank. This needs
+far. The Dashboard shows the low level as a third mark on the tank. This needs
 firmware 0.6.0 or later.
 
 Saving filling times or settings asks for the unit's **settings PIN**

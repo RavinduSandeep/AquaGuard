@@ -210,14 +210,14 @@ export function SystemDiagram({
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
               onPress={() => setPart(p.id)}
-              style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 999, borderWidth: on ? 2 : 1, borderColor: on ? t.accent : t.line, backgroundColor: on ? t.waterWash : t.bg, opacity: pressed ? 0.7 : 1 })}
+              style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 999, borderWidth: on ? 2 : 1, borderColor: on ? t.accent : t.line, backgroundColor: on ? t.waterWash : t.sunken, opacity: pressed ? 0.7 : 1 })}
             >
               <Text style={{ color: t.ink, fontSize: 13, fontWeight: on ? '800' : '600' }}>{p.name}</Text>
             </Pressable>
           );
         })}
       </View>
-      <View style={{ gap: 4, borderWidth: 1, borderColor: t.line, borderRadius: 10, padding: 12, backgroundColor: t.bg }}>
+      <View style={{ gap: 4, borderWidth: 1, borderColor: t.line, borderRadius: 10, padding: 12, backgroundColor: t.sunken }}>
         <Text style={{ color: t.ink, fontSize: 15, fontWeight: '800' }}>{detail[part].title}</Text>
         {detail[part].lines.map((line) => (
           <Muted key={line}>{line}</Muted>
