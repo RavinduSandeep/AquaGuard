@@ -136,6 +136,7 @@ const LABELS: Record<string, string> = {
   STALE_COMMAND: 'The request reached the unit too late and was discarded',
   TIME_UNKNOWN: 'The unit has no clock time yet',
   NO_ANSWER: 'No answer from the unit. It may be offline',
+  NOT_SENT: 'The request could not be sent',
   OUTSIDE_SCHEDULE: 'Outside the filling times',
   WAITING_FOR_SUPPLY_WINDOW: 'Level is low: waiting for the next filling time',
   SCHEDULE_CLOCK_UNKNOWN: 'The unit has no clock time, so the filling times are not applied',
@@ -781,4 +782,174 @@ export function peakHour(points: HistoryPoint[], utcOffsetMinutes: number): { ho
 export function formatHourSpan(hour: number): string {
   const name = (h: number) => `${h % 12 === 0 ? 12 : h % 12} ${h % 24 < 12 ? 'am' : 'pm'}`;
   return `${name(hour)} to ${name((hour + 1) % 24)}`;
+}
+
+// ------------------------------------------------------------ system status
+// One answer to "is everything all right?", used by the status pill, the red
+// alarm strip and the status sheet. Red (`bad`) is kept for three things: this
+// phone has no connection, the unit has stopped reporting, or the unit reports
+// a fault. A unit that is asleep to save power is expected and is not red.
+
+export type Link = { online: boolean; connected: boolean; loading: boolean };
+export type SystemKind = 'connecting' | 'noCloud' | 'asleep' | 'offline' | 'fault' | 'attention' | 'ok';
+export type SystemState = { kind: SystemKind; tone: Tone; label: string; title: string; detail: string };
+
+export function systemState(status: DeviceStatus | null, link: Link, serverNowMs: number): SystemState {
+  if (!link.connected && !link.loading) {
+    return {
+      kind: 'noCloud',
+      tone: 'bad',
+      label: 'No connection',
+      title: 'This phone has no connection',
+      detail: 'What you see is the last report. Live monitoring and control are unavailable until the connection returns.',
+    };
+  }
+  if (!status) {
+    return link.loading
+      ? { kind: 'connecting', tone: 'muted', label: 'Connecting', title: 'Connecting to the unit', detail: 'Waiting for its first report.' }
+      : { kind: 'offline', tone: 'bad', label: 'Offline', title: 'The unit has never reported', detail: 'Check the Device ID, and that the unit has power and Wi-Fi.' };
+  }
+  if (!link.online) {
+    if (isSleeping(status, serverNowMs)) {
+      const minutes = Math.max(1, Math.ceil((status.power!.sleepUntil! * 1000 - serverNowMs) / 60_000));
+      return { kind: 'asleep', tone: 'info', label: 'Asleep', title: 'Asleep to save power', detail: `Next report in about ${minutes} min. Showing the last report.` };
+    }
+    const ago = status.updatedAt ? `Last report ${formatAgo(serverNowMs - status.updatedAt)}. ` : '';
+    return { kind: 'offline', tone: 'bad', label: 'Offline', title: 'Unit offline', detail: `${ago}The level and valve shown are from then, not now.` };
+  }
+  const faults = status.faults ?? [];
+  if (faults.length) {
+    return {
+      kind: 'fault',
+      tone: 'bad',
+      label: faults.length === 1 ? 'Fault' : `${faults.length} faults`,
+      title: humanize(faults[0]) + (faults.length > 1 ? ` and ${faults.length - 1} more` : ''),
+      detail: 'Reported by the unit. Open the details to see what it found.',
+    };
+  }
+  const attention = !status.commissioned
+    ? 'Not commissioned'
+    : !status.armed
+      ? 'Disarmed: acknowledge to arm'
+      : !status.level?.valid
+        ? 'Sensor reading stale'
+        : (status.warnings ?? []).map(humanize).join(' · ');
+  if (attention) return { kind: 'attention', tone: 'warn', label: 'Attention', title: attention, detail: 'The unit is reporting, with something to look at.' };
+  return { kind: 'ok', tone: 'ok', label: 'Live', title: 'All systems normal', detail: 'The unit is reporting every few seconds.' };
+}
+
+export type SystemCheck = { key: string; label: string; value: string; tone: Tone };
+
+/** The rows of the status sheet. What only the unit knows is "Unknown" while it is silent. */
+export function systemChecks(status: DeviceStatus | null, link: Link, serverNowMs: number): SystemCheck[] {
+  const rows: SystemCheck[] = [
+    {
+      key: 'phone',
+      label: 'This phone to the cloud',
+      value: link.connected ? 'Connected' : link.loading ? 'Connecting' : 'No connection',
+      tone: link.connected ? 'ok' : link.loading ? 'muted' : 'bad',
+    },
+  ];
+  const ago = status?.updatedAt ? formatAgo(serverNowMs - status.updatedAt) : null;
+  rows.push(
+    link.online
+      ? { key: 'unit', label: 'Unit to the cloud', value: `Reporting · ${ago}`, tone: 'ok' }
+      : isSleeping(status, serverNowMs)
+        ? { key: 'unit', label: 'Unit to the cloud', value: 'Asleep to save power', tone: 'info' }
+        : { key: 'unit', label: 'Unit to the cloud', value: ago ? `Silent · last report ${ago}` : 'No report yet', tone: !status && link.loading ? 'muted' : 'bad' },
+  );
+  if (!status) return rows;
+  const row = (key: string, label: string, value: string, tone: Tone): SystemCheck =>
+    link.online ? { key, label, value, tone } : { key, label, value: 'Unknown while silent', tone: 'muted' };
+  const wifi = wifiQuality(status.wifi?.rssi);
+  const faults = status.faults ?? [];
+  const warnings = status.warnings ?? [];
+  rows.push(
+    row('wifi', 'Wi-Fi at the unit', status.wifi ? `${wifi.label} (${status.wifi.rssi} dBm)` : 'Unknown', !status.wifi ? 'muted' : wifi.bars >= 2 ? 'ok' : 'warn'),
+    row('sensor', 'Level sensor', status.level?.valid ? `Reading ${Math.round(status.level.percent ?? 0)}%` : 'No trusted reading', status.level?.valid ? 'ok' : 'warn'),
+    row('float', 'Float switch loop', status.inputs.floatHealthy ? 'Healthy' : 'High level or loop open', status.inputs.floatHealthy ? 'ok' : 'bad'),
+    row('estop', 'Emergency stop', status.inputs.estopHealthy ? 'Released' : 'Pressed', status.inputs.estopHealthy ? 'ok' : 'bad'),
+    row('k1', 'Valve power relay K1', status.inputs.k1Enabled ? 'Enabled' : 'Not enabled', status.inputs.k1Enabled ? 'ok' : 'warn'),
+    row('valve', 'Valve command', status.valve.commanded ? 'Open' : 'Closed', status.valve.commanded ? 'info' : 'ok'),
+    row('safety', 'Safety', status.armed ? 'Armed' : 'Disarmed', status.armed ? 'ok' : 'warn'),
+    row('faults', 'Faults', faults.length ? faults.map(humanize).join(' · ') : 'None', faults.length ? 'bad' : 'ok'),
+    row('warnings', 'Warnings', warnings.length ? warnings.map(humanize).join(' · ') : 'None', warnings.length ? 'warn' : 'ok'),
+  );
+  return rows;
+}
+
+// ------------------------------------------------------ activity in words
+
+const EVENT_HELP: Record<string, string> = {
+  BOOT: 'The unit started, after power-up or a restart.',
+  ARMED: 'The unit was armed, so it may fill automatically.',
+  MODE_CHANGED: 'The operating mode was changed.',
+  FILL_START: 'The unit commanded the valve open to fill the tank.',
+  FILL_COMPLETE: 'The level reached the stop point and the unit commanded the valve closed.',
+  FILL_STOPPED: 'The valve was commanded closed before the stop point was reached.',
+  FAULT_RAISED: 'The unit detected a fault.',
+  FAULTS_CLEARED: 'The faults the unit had raised are cleared.',
+  COMMAND_DENIED: 'A request was refused by the unit.',
+  ACKNOWLEDGED: 'The alarms were acknowledged.',
+  CONFIG_CHANGED: 'Settings were saved on the unit.',
+  NO_PROGRESS_WARNING: 'The valve was commanded open but the level was not rising.',
+  RETRY_SCHEDULED: 'The unit will try to fill again later.',
+  MANUAL_OPEN: 'The valve was commanded open by hand, for a limited time.',
+  MAINTENANCE_ENDED: 'Maintenance mode ended.',
+  CALIBRATED: 'The level calibration was changed at the unit.',
+  OTA_STARTED: 'A firmware update over Wi-Fi started.',
+  SETTINGS_REJECTED: 'A settings change was refused.',
+};
+
+/** A sentence for an event code; empty when the code is not one this app knows. */
+export const describeEvent = (event: string): string => EVENT_HELP[event] ?? '';
+
+const MODE_WORD: Record<string, string> = { AUTO: 'Automatic', MANUAL: 'Manual', MAINTENANCE: 'Maintenance' };
+
+/**
+ * A request in words, for the record of what this phone sent. Setting values
+ * are named but never the PIN.
+ */
+export function describeCommand(command: { type: string; mode?: string; config?: DeviceConfig }): { label: string; detail?: string } {
+  switch (command.type) {
+    case 'valveOn':
+      return { label: 'Turn the valve on' };
+    case 'valveOff':
+      return { label: 'Turn the valve off' };
+    case 'open':
+      return { label: 'Open the valve by hand' };
+    case 'close':
+      return { label: 'Close the valve' };
+    case 'ack':
+      return { label: 'Acknowledge alarms' };
+    case 'mute':
+      return { label: 'Mute the buzzer' };
+    case 'setMode':
+      return { label: 'Change mode', detail: `To ${MODE_WORD[command.mode ?? ''] ?? command.mode ?? 'unknown'}` };
+    case 'setConfig': {
+      const keys = Object.keys(command.config ?? {});
+      return { label: 'Save settings', detail: keys.length ? keys.map((k) => `${k} = ${String(command.config![k])}`).join(', ') : undefined };
+    }
+    default:
+      return { label: humanize(command.type) };
+  }
+}
+
+/** One request this phone sent and what the unit answered. Kept on the phone only. */
+export type ActionEntry = { id: string; at: number; label: string; detail?: string; ok: boolean; reason?: string; tookMs: number };
+
+export const MAX_ACTIONS = 100;
+
+/** Reads the saved list, dropping anything that is not a well-formed entry. */
+export function parseActions(raw: string | null | undefined): ActionEntry[] {
+  if (!raw) return [];
+  try {
+    const list: unknown = JSON.parse(raw);
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((a): a is ActionEntry => !!a && typeof a.id === 'string' && typeof a.at === 'number' && typeof a.label === 'string' && typeof a.ok === 'boolean')
+      .slice(0, MAX_ACTIONS);
+  } catch {
+    return [];
+  }
 }

@@ -16,6 +16,7 @@ import {
   levelState,
   levelTone,
   scheduleFromConfig,
+  systemState,
   unitClock,
   wifiQuality,
   type Tone,
@@ -43,6 +44,8 @@ function Hero({ live }: { live: Live }) {
   const capacity = config?.usableCapacityLitres !== undefined ? Number(config.usableCapacityLitres) : undefined;
   const open = Boolean(status?.valve.commanded);
   const filling = open && online;
+  // Red means the same here as in the header: silent unit, no connection, or a fault.
+  const alarm = systemState(status, live, serverNow).tone === 'bad';
 
   const facts: { icon: IconName; label: string; value: string; tone: Tone }[] = status
     ? [
@@ -53,7 +56,7 @@ function Hero({ live }: { live: Live }) {
     : [];
 
   return (
-    <View style={{ borderRadius: radius.xl, overflow: 'hidden', backgroundColor: t.navy, boxShadow: t.shadow }}>
+    <View style={{ borderRadius: radius.xl, overflow: 'hidden', backgroundColor: t.navy, boxShadow: t.shadow, borderWidth: alarm ? 2 : 0, borderColor: toneOnNavy('bad') }}>
       <DeepWater />
       <View style={{ padding: compact ? space.lg : space.xl, gap: space.lg }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: compact ? space.md : space.xl }}>
@@ -87,7 +90,7 @@ function Hero({ live }: { live: Live }) {
 
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}>
           <View style={{ paddingTop: 5 }}>
-            <LiveDot live={online} color={toneOnNavy(online ? head.tone : 'muted')} size={8} />
+            <LiveDot live={online} color={toneOnNavy(alarm ? 'bad' : online ? head.tone : 'muted')} size={8} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={[type.heading, { color: t.onNavy }]}>{loading && !status ? 'Connecting to the unit' : head.text}</Text>

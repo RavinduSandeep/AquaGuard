@@ -13,7 +13,7 @@ from anywhere.
 | Program | Version | Where it lives | Status |
 |---|---|---|---|
 | Firmware (ESP32-S3) | **0.7.0** | [`firmware/`](firmware/) | Bench-test build runs on a bare ESP32-S3 N16R8 and reports to Firebase; 71 logic tests pass; not yet run with the sensor, valve or interlock wired |
-| Phone app (Android, iOS, web) | **0.9.0** | [`mobile/`](mobile/) | Redesigned interface. Type-checks; 37 tests pass; every screen checked in a browser in demo mode at phone, tablet and desktop widths, light and dark. The redesign has not been run against a real unit, on a real phone, or in Expo Go |
+| Phone app (Android, iOS, web) | **0.10.0** | [`mobile/`](mobile/) | Redesigned interface with a system status line and a detailed activity timeline. Type-checks; 42 tests pass; checked in a browser in demo mode. The red offline look was also seen once with the real bench unit, which was silent. Not yet run on a real phone or in Expo Go, and no request has been sent to a real unit from this version |
 | Data schema (unit ↔ cloud ↔ app) | **4** | [`docs/firebase-setup.md`](docs/firebase-setup.md) | Top-up setting, valve on / off requests |
 | Project guide | 13 Nov 2026 | [`documents/`](documents/) | Hardware design, 21 pages |
 | Components and wiring sheet | 16 Nov 2026 | [PDF](documents/AquaGuard_Components_and_Wiring.pdf) | Parts list and wiring diagram, 2 pages, taken from the project guide |
@@ -131,6 +131,16 @@ Alternatives considered and the reasons are in
   demo unit: widths 320 to 1024 px in a frame and a full window, light and
   dark. Not yet tried: a real unit, a real phone, Expo Go on Android or iOS,
   a screen reader, and the reduced-motion setting.
+- App 0.10.0 (status line, red offline and fault strip, activity timeline)
+  was checked in a desktop browser in dark mode only, at 360 and 390 px and
+  at 1100 px, with the demo's offline and fault switch. The offline strip was
+  also seen with the real bench unit while it was silent. A real fault, the
+  power-saving "asleep" state and "this phone has no connection" were not
+  seen; light mode was not looked at for the new parts.
+- "My actions" in the Activity timeline lists only requests sent from this
+  phone and is stored on this phone. Requests from another phone or from the
+  unit's local page appear only as the unit's own events, and the unit's log
+  does not say who sent them.
 - The water-use figures on the Analytics tab are estimates from the level
   samples (the unit has no flow sensor) and have only been seen with the
   demo's sample data.
@@ -215,6 +225,16 @@ slicer checks are included; physical fit and operation remain unverified, and
 this servo mechanism needs a different power-loss closing strategy from the
 original normally closed valve. Firmware, app and schema versions are unchanged
 by the mechanical design work.
+
+**10 December 2026: system status line and activity details (app 0.10.0).**
+The header now carries a moving status line: a heartbeat while the unit
+reports, a red flat line when it is offline and a red jagged line for a
+fault, with a red strip under the header that counts how long the unit has
+been silent. Tapping it lists every check. Activity is now one timeline of
+the unit's events and the requests sent from this phone, and each row opens
+its details. Requests to the unit, the data layout and the firmware are
+unchanged. Checked in a browser with the demo; details in
+[`CHANGELOG.md`](CHANGELOG.md).
 
 **9 December 2026: redesigned phone and web app (app 0.9.0).**
 The app has a new look and layout built on one design system: a navy and

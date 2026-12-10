@@ -70,6 +70,7 @@ function reset() {
   };
   events = [];
   seq = 0;
+  simulation = 'normal';
   addEvent('FILL_COMPLETE');
   addEvent('FILL_START');
   addEvent('ARMED');
@@ -97,7 +98,26 @@ function setValve(open: boolean, manual = false) {
   status.valve.commanded = open;
 }
 
+// Demo only: lets the offline and fault states be looked at. `offline` freezes
+// the simulated unit so its last report ages; `fault` raises a sensor fault.
+export type DemoSimulation = 'normal' | 'offline' | 'fault';
+let simulation: DemoSimulation = 'normal';
+export const demoSimulation = () => simulation;
+export function demoSimulate(next: DemoSimulation) {
+  if (next === simulation) return;
+  const before = simulation;
+  simulation = next;
+  if (before === 'fault') addEvent('FAULTS_CLEARED');
+  if (next === 'fault') {
+    setValve(false);
+    addEvent('FAULT_RAISED', 'SENSOR_FAULT');
+  }
+  if (next === 'offline') notify();
+  else tick();
+}
+
 function blocker(): string {
+  if (simulation === 'fault') return 'SENSOR_STALE';
   if (!status.armed) return 'DISARMED';
   if ((status.level?.percent ?? 0) >= Number(config.stopFillPercent)) return 'LEVEL_HIGH';
   return 'NONE';
@@ -120,6 +140,8 @@ function windowOpen(now: number): boolean {
 
 // Runs much faster than a real tank so there is something to watch.
 function tick() {
+  if (simulation === 'offline') return notify(); // a silent unit: the last report just gets older
+  const faulted = simulation === 'fault';
   const now = Date.now();
   const open = windowOpen(now);
   const lowPoint = Number(config.lowLevelFillPercent ?? 0);
@@ -141,12 +163,12 @@ function tick() {
   }
   status.level = { valid: true, percent: Math.round(p * 10) / 10, litres: Math.round((p / 100) * Number(config.usableCapacityLitres)), distanceCm: Math.round((145 - p * 1.1) * 10) / 10, ageMs: 200 };
   if (pausedUntil && (now >= pausedUntil || (open && !wasOpen && config.scheduleEnabled))) pausedUntil = 0;
-  const wantsFill = !pausedUntil && !status.valve.commanded && status.mode === 'AUTO' && status.armed && p <= Number(config.startFillPercent);
+  const wantsFill = !faulted && !pausedUntil && !status.valve.commanded && status.mode === 'AUTO' && status.armed && p <= Number(config.startFillPercent);
   // A filling time that has just started tops the tank up once, if that is switched on.
   if (open && !wasOpen && config.scheduleEnabled && config.fillAtWindowStart) topUpPending = true;
   if (!open) topUpPending = false;
   wasOpen = open;
-  const topUp = topUpPending && !pausedUntil && !status.valve.commanded && status.mode === 'AUTO' && status.armed && p <= Number(config.stopFillPercent) - 5;
+  const topUp = !faulted && topUpPending && !pausedUntil && !status.valve.commanded && status.mode === 'AUTO' && status.armed && p <= Number(config.stopFillPercent) - 5;
   if (topUp) {
     topUpPending = false;
     setValve(true);
@@ -162,7 +184,9 @@ function tick() {
     tankName: String(config.tankName),
     updatedAt: now,
     uptimeS: Math.round((now - bootedAt) / 1000),
-    phase: !status.armed ? 'DISARMED' : status.valve.commanded ? 'FILLING' : 'IDLE',
+    phase: faulted ? 'FAULT' : !status.armed ? 'DISARMED' : status.valve.commanded ? 'FILLING' : 'IDLE',
+    level: faulted ? { ...status.level!, valid: false } : status.level,
+    faults: faulted ? ['SENSOR_FAULT'] : [],
     schedule: config.scheduleEnabled ? { clockKnown: true, open, waiting, lowLevelFill } : undefined,
     warnings: [...(waiting ? ['WAITING_FOR_SUPPLY_WINDOW'] : lowLevelFill ? ['LOW_LEVEL_FILL'] : []), ...(pausedUntil ? ['AUTO_FILL_PAUSED'] : [])],
     valve: {
@@ -207,7 +231,7 @@ function useDemoTick() {
 
 export function useDemoDevice() {
   useDemoTick();
-  return { status, config, online: true, connected: true, loading: false, error: null, serverNow: Date.now() };
+  return { status, config, online: simulation !== 'offline', connected: true, loading: false, error: null, serverNow: Date.now() };
 }
 export function useDemoEvents() {
   useDemoTick();
@@ -234,7 +258,8 @@ export function useDemoRecord() {
 }
 
 export async function demoCommand(command: { type: string; mode?: string; config?: DeviceConfig; pin?: string }) {
-  await new Promise((r) => setTimeout(r, 600)); // feel like a round trip
+  await new Promise((r) => setTimeout(r, simulation === 'offline' ? 2500 : 600)); // feel like a round trip
+  if (simulation === 'offline') return { ok: false, reason: 'NO_ANSWER' };
   let reason: string | undefined;
   switch (command.type) {
     case 'close':

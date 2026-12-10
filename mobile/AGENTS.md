@@ -42,6 +42,11 @@ Run typecheck and tests before declaring a task done.
   here; do not hard-code new ones in a screen.
 - `src/Tank.tsx`: the animated tank. `src/command.tsx`: `useCommand`, the one
   way a screen sends a request and shows the unit's answer.
+- `src/Status.tsx`: the status pill, the red alarm strip and the status
+  sheet. All three take their words and colour from `systemState` in
+  `logic.ts`; change the rules there, with a test.
+- `src/actions.ts`: the on-phone record of requests sent and the unit's
+  answers. `sendCommand` writes to it; it must never hold the settings PIN.
 - `src/version.ts`, the `version` in `package.json` and `app.json`: generated
   by `node ../scripts/sync-versions.mjs` from the root `versions.json`. Do not
   edit them by hand.
@@ -54,6 +59,9 @@ Run typecheck and tests before declaring a task done.
   stale (`levelIsCurrent`).
 - Never change what is shown because a request was sent. Show "waiting",
   then let the unit's next report change the screen.
+- Red (`alarm`, tone `bad`) means one of three things only: this phone has
+  no connection, the unit is silent, or the unit reports a fault. A unit
+  asleep to save power is not red.
 - Animation must stop under the reduced-motion setting (`useReducedMotion`).
 - Only libraries that work in Expo Go (no custom native code), so the app can
   be run on a phone with no paid developer account.

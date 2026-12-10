@@ -25,6 +25,7 @@ import {
   useDemoLogbook,
   useDemoRecord,
 } from './demo';
+import { recordAction } from './actions';
 import { fb } from './firebase';
 import {
   dayKeys,
@@ -182,8 +183,22 @@ export const rememberPin = (pin: string | null) => {
  * Writes a request for the unit and waits for its answer. The unit decides:
  * every request goes through its safety manager and may be refused. Requests
  * older than 60 s are discarded by the unit, so nothing ever runs late.
+ * Each request and its answer is also noted on this phone (see actions.ts);
+ * that note changes nothing about what is sent.
  */
 export async function sendCommand(deviceId: string, command: Command, timeoutMs = 15_000): Promise<CommandResult> {
+  const sentAt = Date.now();
+  try {
+    const result = await deliver(deviceId, command, timeoutMs);
+    recordAction(deviceId, command, result, sentAt);
+    return result;
+  } catch (e) {
+    recordAction(deviceId, command, { ok: false, reason: 'NOT_SENT' }, sentAt);
+    throw e;
+  }
+}
+
+async function deliver(deviceId: string, command: Command, timeoutMs: number): Promise<CommandResult> {
   if (demoActive()) return demoCommand(command);
   const { auth } = fb();
   const request = push(path(deviceId, 'commands'));

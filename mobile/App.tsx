@@ -11,15 +11,16 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { rememberPin, useDevice, type Live } from './src/data';
 import { DEMO_DEVICE_ID, startDemo, stopDemo } from './src/demo';
 import { fb, firebaseConfigured } from './src/firebase';
-import { formatAgo, isSleeping, normalizeDeviceId, parseSavedUnits, removeUnit, unitLabel, upsertUnit, type SavedUnit } from './src/logic';
+import { normalizeDeviceId, parseSavedUnits, removeUnit, unitLabel, upsertUnit, type SavedUnit } from './src/logic';
 import { Activity } from './src/screens/Activity';
 import { Analytics } from './src/screens/Analytics';
 import { Automation } from './src/screens/Automation';
 import { Dashboard } from './src/screens/Dashboard';
 import { Settings, type SettingsView } from './src/screens/Settings';
 import { UnitSwitcher } from './src/screens/Units';
+import { AlarmStrip, StatusPill, StatusSheet, useSystemState } from './src/Status';
 import { DeepWater } from './src/Tank';
-import { Button, Card, Field, Icon, LiveDot, Logo, Muted, Notice, radius, space, ToastHost, toneOnNavy, TOUCH, type, useLayout, useTheme, Wordmark, type IconName } from './src/ui';
+import { Button, Card, Field, Icon, Logo, Muted, Notice, radius, space, ToastHost, toneOnNavy, TOUCH, type, useLayout, useTheme, Wordmark, type IconName } from './src/ui';
 import { APP_VERSION } from './src/version';
 
 const DEVICE_KEY = 'aquaguard.deviceId'; // the unit shown now
@@ -150,20 +151,6 @@ function PairDevice({ onPaired, onCancel }: { onPaired: (id: string) => void; on
   );
 }
 
-/** Whether the unit is reporting, in words, with the dot that moves while it is. */
-function LinkStatus({ live, onNavy }: { live: Live; onNavy?: boolean }) {
-  const t = useTheme();
-  const asleep = isSleeping(live.status, live.serverNow);
-  const text = live.online ? 'Live' : live.loading ? 'Connecting' : asleep ? 'Asleep' : 'Offline';
-  const color = onNavy ? toneOnNavy(live.online ? 'ok' : 'muted') : live.online ? t.ok : t.ink2;
-  return (
-    <View accessible accessibilityLabel={`Unit ${text}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-      <LiveDot live={live.online} color={color} />
-      <Text style={[type.label, { color: onNavy ? t.onNavy : t.ink }]}>{text}</Text>
-    </View>
-  );
-}
-
 type UnitActions = {
   units: SavedUnit[];
   onSwitch: (id: string) => void;
@@ -179,6 +166,7 @@ function Main({ user, deviceId, unitActions, onExitDemo }: { user: Who; deviceId
   const [tab, setTab] = useState<Tab>('Dashboard');
   const [settingsView, setSettingsView] = useState<SettingsView>('device');
   const [unitsOpen, setUnitsOpen] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
   const [slim, setSlim] = useState(false); // sidebar folded to icons
   const live = useDevice(deviceId);
   const saved = unitActions?.units.find((u) => u.id === deviceId);
@@ -193,7 +181,9 @@ function Main({ user, deviceId, unitActions, onExitDemo }: { user: Who; deviceId
     if (onName && reportedName && reportedId === deviceId) onName(deviceId, reportedName);
   }, [onName, reportedName, reportedId, deviceId]);
 
-  const alerting = live.online && ((live.status?.faults ?? []).length > 0 || (live.status?.warnings ?? []).length > 0);
+  // The mark on the Activity tab: red when the status is red, amber for a warning.
+  const system = useSystemState(live);
+  const badge = system.tone === 'bad' ? 'bad' : system.tone === 'warn' ? 'warn' : null;
   const go = (to: Tab) => {
     if (to === 'Settings') setSettingsView('device');
     setTab(to);
@@ -224,13 +214,11 @@ function Main({ user, deviceId, unitActions, onExitDemo }: { user: Who; deviceId
   const banners = (
     <>
       {onExitDemo ? <Notice tone="info" text="Demo: a simulated tank, running faster than real life" action={<LinkText label="Exit" onPress={onExitDemo} />} /> : null}
-      {!onExitDemo && !live.connected && !live.loading ? (
-        <Notice tone="warn" text="No connection to the cloud. What you see is the last report; live monitoring and control are unavailable until the connection returns." />
-      ) : null}
+      <AlarmStrip live={live} onPress={() => setStatusOpen(true)} />
       {live.error ? <Notice tone="bad" text={live.error} /> : null}
     </>
   );
-  const hasBanner = Boolean(onExitDemo || live.error || (!live.connected && !live.loading));
+  const hasBanner = Boolean(onExitDemo || live.error || system.tone === 'bad');
 
   const screens = (
     <ToastHost>
@@ -246,7 +234,7 @@ function Main({ user, deviceId, unitActions, onExitDemo }: { user: Who; deviceId
           }}
         />
       ) : null}
-      {tab === 'Activity' ? <Activity deviceId={deviceId} live={live} /> : null}
+      {tab === 'Activity' ? <Activity deviceId={deviceId} live={live} onOpenStatus={() => setStatusOpen(true)} /> : null}
       {tab === 'Settings' ? (
         <Settings
           deviceId={deviceId}
@@ -258,6 +246,8 @@ function Main({ user, deviceId, unitActions, onExitDemo }: { user: Who; deviceId
       ) : null}
     </ToastHost>
   );
+
+  const statusSheet = <StatusSheet visible={statusOpen} onClose={() => setStatusOpen(false)} live={live} onActivity={() => setTab('Activity')} />;
 
   const switcher = unitActions ? (
     <UnitSwitcher
@@ -307,7 +297,7 @@ function Main({ user, deviceId, unitActions, onExitDemo }: { user: Who; deviceId
                 >
                   <Icon name={TAB_ICONS[item]} color={on ? t.cyan : t.onNavy2} />
                   {slim ? null : <Text style={[type.label, { color: on ? t.onNavy : t.onNavy2, fontSize: 15, flex: 1 }]}>{item}</Text>}
-                  {item === 'Activity' && alerting ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: toneOnNavy('warn') }} /> : null}
+                  {item === 'Activity' && badge ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: toneOnNavy(badge) }} /> : null}
                 </Pressable>
               );
             })}
@@ -331,13 +321,13 @@ function Main({ user, deviceId, unitActions, onExitDemo }: { user: Who; deviceId
               </Text>
             </View>
             <View style={{ maxWidth: 320, flexDirection: 'row' }}>{unitButton(false)}</View>
-            {live.status?.updatedAt && !live.online ? <Muted>{`Last report ${formatAgo(live.serverNow - live.status.updatedAt)}`}</Muted> : null}
-            <LinkStatus live={live} />
+            <StatusPill live={live} onPress={() => setStatusOpen(true)} />
           </View>
           {hasBanner ? <View style={{ paddingHorizontal: space.xxl, paddingTop: space.md, gap: space.sm }}>{banners}</View> : null}
           <View style={{ flex: 1 }}>{screens}</View>
         </View>
         {switcher}
+        {statusSheet}
       </View>
     );
   }
@@ -347,11 +337,12 @@ function Main({ user, deviceId, unitActions, onExitDemo }: { user: Who; deviceId
       <View style={{ paddingHorizontal: space.lg, height: 52, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
         <Logo size={30} />
         {unitButton(false)}
-        <LinkStatus live={live} />
+        <StatusPill live={live} onPress={() => setStatusOpen(true)} />
       </View>
       {hasBanner ? <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm, gap: space.sm }}>{banners}</View> : null}
       <View style={{ flex: 1 }}>{screens}</View>
       {switcher}
+      {statusSheet}
 
       <View
         accessibilityRole="tablist"
@@ -370,7 +361,7 @@ function Main({ user, deviceId, unitActions, onExitDemo }: { user: Who; deviceId
             >
               <View style={{ width: 52, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.infoWash : 'transparent' }}>
                 <Icon name={TAB_ICONS[item]} color={on ? t.accent : t.ink2} />
-                {item === 'Activity' && alerting ? <View style={{ position: 'absolute', top: 2, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: t.warn, borderWidth: 1.5, borderColor: t.card }} /> : null}
+                {item === 'Activity' && badge ? <View style={{ position: 'absolute', top: 1, right: 9, width: 11, height: 11, borderRadius: 6, backgroundColor: badge === 'bad' ? t.bad : t.warn, borderWidth: 1.5, borderColor: t.card }} /> : null}
               </View>
               <Text style={{ color: on ? t.accent : t.ink2, fontSize: 11, lineHeight: 14, fontWeight: on ? '700' : '500' }} numberOfLines={1}>
                 {TAB_SHORT[item]}
