@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  describeCommand,
+  describeEvent,
+  parseActions,
+  systemChecks,
+  systemState,
   drainRate,
   eventTone,
   fillsFrom,
@@ -512,4 +517,60 @@ test('peakHour finds the hour with the largest fall', () => {
   const peak = peakHour(series(rows), 0);
   assert.equal(peak?.hour, 1);
   assert.equal(peakHour(series([[50, 0], [50, 0]]), 0), null);
+});
+
+const linkUp = { online: true, connected: true, loading: false };
+const linkSilent = { online: false, connected: true, loading: false };
+
+test('systemState is red only for no connection, a silent unit or a fault', () => {
+  const now = 1_000_000;
+  const ok: DeviceStatus = { ...baseStatus, updatedAt: now - 2000 };
+  assert.equal(systemState(ok, linkUp, now).kind, 'ok');
+  assert.equal(systemState(ok, linkUp, now).tone, 'ok');
+  const silent = systemState({ ...ok, updatedAt: now - 600_000 }, linkSilent, now);
+  assert.deepEqual([silent.kind, silent.tone, silent.label], ['offline', 'bad', 'Offline']);
+  assert.match(silent.detail, /Last report 10 min ago/);
+  const fault = systemState({ ...ok, faults: ['SENSOR_FAULT', 'FILL_TIMEOUT'] }, linkUp, now);
+  assert.deepEqual([fault.kind, fault.tone, fault.label], ['fault', 'bad', '2 faults']);
+  assert.equal(fault.title, 'Sensor fault and 1 more');
+  assert.equal(systemState(ok, { online: false, connected: false, loading: false }, now).kind, 'noCloud');
+  assert.equal(systemState(null, { online: false, connected: false, loading: true }, now).tone, 'muted');
+  assert.equal(systemState(null, linkSilent, now).tone, 'bad');
+});
+
+test('systemState: asleep is expected, warnings are amber', () => {
+  const now = 1_000_000_000;
+  const asleep: DeviceStatus = { ...baseStatus, updatedAt: now - 300_000, power: { sleepMinutes: 15, sleepUntil: (now + 600_000) / 1000 } };
+  assert.deepEqual([systemState(asleep, linkSilent, now).kind, systemState(asleep, linkSilent, now).tone], ['asleep', 'info']);
+  const warned = systemState({ ...baseStatus, updatedAt: now, warnings: ['AUTO_FILL_PAUSED'] }, linkUp, now);
+  assert.deepEqual([warned.kind, warned.tone], ['attention', 'warn']);
+  assert.equal(systemState({ ...baseStatus, updatedAt: now, armed: false }, linkUp, now).title, 'Disarmed: acknowledge to arm');
+});
+
+test('systemChecks hides what only the unit knows while it is silent', () => {
+  const now = 1_000_000;
+  const live = systemChecks({ ...baseStatus, updatedAt: now - 1000 }, linkUp, now);
+  assert.equal(live.find((r) => r.key === 'unit')?.tone, 'ok');
+  assert.equal(live.find((r) => r.key === 'faults')?.value, 'None');
+  const silent = systemChecks({ ...baseStatus, updatedAt: now - 90_000 }, linkSilent, now);
+  assert.equal(silent.find((r) => r.key === 'unit')?.tone, 'bad');
+  assert.equal(silent.find((r) => r.key === 'valve')?.value, 'Unknown while silent');
+  assert.equal(systemChecks(null, linkSilent, now).length, 2);
+});
+
+test('describeCommand names the request and never the PIN', () => {
+  assert.deepEqual(describeCommand({ type: 'setMode', mode: 'MANUAL' }), { label: 'Change mode', detail: 'To Manual' });
+  const saved = describeCommand({ type: 'setConfig', config: { startFillPercent: 40 }, pin: '4211' } as never);
+  assert.equal(saved.detail, 'startFillPercent = 40');
+  assert.ok(!JSON.stringify(saved).includes('4211'));
+  assert.equal(describeCommand({ type: 'valveOn' }).label, 'Turn the valve on');
+  assert.match(describeEvent('FILL_COMPLETE'), /stop point/);
+  assert.equal(describeEvent('SOMETHING_NEW'), '');
+});
+
+test('parseActions drops malformed entries', () => {
+  const good = { id: 'a1', at: 5, label: 'Turn the valve on', ok: true, tookMs: 700 };
+  assert.deepEqual(parseActions(JSON.stringify([good, { id: 3 }, null])), [good]);
+  assert.deepEqual(parseActions('not json'), []);
+  assert.deepEqual(parseActions(null), []);
 });

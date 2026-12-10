@@ -25,6 +25,7 @@ import {
   useDemoLogbook,
   useDemoRecord,
 } from './demo';
+import { recordAction } from './actions';
 import { fb } from './firebase';
 import {
   dayKeys,
@@ -70,9 +71,17 @@ function useLiveDevice(deviceId: string): Live {
   const [status, setStatus] = useState<DeviceStatus | null>(null);
   const [config, setConfig] = useState<DeviceConfig | null>(null);
   const [connected, setConnected] = useState(false);
+  // Firebase reports "not connected" for a moment while it starts. Until it
+  // has connected once, or a few seconds have passed, that is not a lost link.
+  const [settled, setSettled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const serverNow = useServerNow();
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), 5000);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     setStatus(null);
@@ -97,12 +106,15 @@ function useLiveDevice(deviceId: string): Live {
         fail,
       ),
       onValue(path(deviceId, 'config'), (s) => setConfig(s.val()), () => {}),
-      onValue(ref(fb().db, '.info/connected'), (s) => setConnected(Boolean(s.val()))),
+      onValue(ref(fb().db, '.info/connected'), (s) => {
+        setConnected(Boolean(s.val()));
+        if (s.val()) setSettled(true);
+      }),
     ];
     return () => stops.forEach((stop) => stop());
   }, [deviceId]);
 
-  return { status, config, online: connected && isOnline(status, serverNow), connected, loading, error, serverNow };
+  return { status, config, online: connected && isOnline(status, serverNow), connected: connected || !settled, loading, error, serverNow };
 }
 
 export function useEvents(deviceId: string, count = 60): DeviceEvent[] {
@@ -182,8 +194,22 @@ export const rememberPin = (pin: string | null) => {
  * Writes a request for the unit and waits for its answer. The unit decides:
  * every request goes through its safety manager and may be refused. Requests
  * older than 60 s are discarded by the unit, so nothing ever runs late.
+ * Each request and its answer is also noted on this phone (see actions.ts);
+ * that note changes nothing about what is sent.
  */
 export async function sendCommand(deviceId: string, command: Command, timeoutMs = 15_000): Promise<CommandResult> {
+  const sentAt = Date.now();
+  try {
+    const result = await deliver(deviceId, command, timeoutMs);
+    recordAction(deviceId, command, result, sentAt);
+    return result;
+  } catch (e) {
+    recordAction(deviceId, command, { ok: false, reason: 'NOT_SENT' }, sentAt);
+    throw e;
+  }
+}
+
+async function deliver(deviceId: string, command: Command, timeoutMs: number): Promise<CommandResult> {
   if (demoActive()) return demoCommand(command);
   const { auth } = fb();
   const request = push(path(deviceId, 'commands'));

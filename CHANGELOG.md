@@ -5,6 +5,81 @@ Each program has its own version number (see `versions.json`). Versions follow
 changes that break compatibility. The data schema number goes up whenever the
 shape of the data shared by the unit, Firebase and the app changes.
 
+## 2026-12-10 (metal-gear drive requirement)
+
+### Mechanical design requirements
+
+- Recorded the owner's selection of two directly meshing metal gears and the
+  user-measured 5.81 mm DM996 output spline OD in the V2 dimension metadata.
+- Added `METAL_DRIVE_REQUIREMENTS.md` with the existing 20T/36T module-2
+  targets, a matching splined metal horn interface, bearing-support and
+  manual-release requirements, and Sri Lankan sourcing/quotation leads.
+- Tooth count, spline height, horn fit and metal shaft/journal interfaces
+  remain unconfirmed. Existing STLs and validation reports are explicitly
+  earlier prototype references, not a tested metal conversion.
+- Geometry, firmware, phone app and data schema versions are unchanged by
+  this documentation and measurement update.
+
+## 2026-12-10 (system picture on phones)
+
+### Phone app 0.10.1
+
+- The "How it is connected" picture is always shown on phones and sits right
+  under the controls. Before, it was folded behind a Show link at the bottom
+  of the Dashboard and easy to miss.
+- The red "This phone has no connection" strip no longer flashes while the
+  app starts: the link counts as lost only after it has connected once or
+  five seconds have passed.
+
+Tested: type check and 42 tests; in a desktop browser at 320, 390 and 430 px
+with the real bench unit, which was offline. Not tested: the moving water at
+phone width (it needs a unit that is reporting with the valve commanded
+open), a real phone, Expo Go.
+
+## 2026-12-10 (system status and activity details)
+
+### Phone app 0.10.0
+
+- **Status line.** The "Live / Offline" dot in the header is now a tappable
+  pill with a moving line: a heartbeat while the unit reports, an amber
+  heartbeat when something needs attention, a slow wave while the unit sleeps
+  to save power, a red flat line when the unit is silent or this phone has no
+  connection, and a red jagged line when the unit reports a fault. The word
+  beside it always states the status; the line holds still under the
+  reduced-motion setting.
+- **Red alarm strip.** When the status is red, a strip appears under the
+  header on every screen with what is wrong and, for a silent unit, a count of
+  how long there has been no signal. The tank card gets a red outline, the
+  Activity tab's mark turns red, and fault notices use the same red in light
+  and dark. Being asleep to save power is expected and is not red.
+- **System status sheet.** Tapping the pill or the strip lists every check:
+  this phone's connection, the unit's reports, Wi-Fi, level sensor, float
+  loop, emergency stop, relay K1, valve command, safety, faults and warnings.
+  While the unit is silent, everything only the unit knows reads "Unknown
+  while silent" instead of the last values.
+- **Activity timeline.** One list, grouped by day, of the unit's events and
+  the requests sent from this phone, with a count for today and a "My
+  actions" filter. Each row opens its details: a sentence on what the event
+  means, the exact time, the unit's running time, the raw event code; for a
+  request, the unit's answer, the reason for a refusal and how long the
+  answer took.
+- **Record of requests.** Every request (valve on or off, mode, acknowledge,
+  mute, settings) and the unit's answer is noted on the phone, up to 100 per
+  unit. The settings PIN is never stored. What is sent to the unit is
+  unchanged.
+- **Demo.** The status sheet has a demo-only switch for Normal, Offline and
+  Fault, so those looks can be seen without a real problem.
+- 5 new logic tests (42 in all).
+
+Not changed: firmware 0.7.0, data schema 4, the database rules.
+
+Tested: type check and tests; in a desktop browser (dark mode) at 360, 390
+and 1100 px with the demo's offline and fault switch; the offline strip also
+with the real bench unit, which was silent at the time. Not tested: a real
+fault, the asleep and no-connection states, light mode for the new parts, a
+real phone, Expo Go, a screen reader, and sending a request to a real unit
+from this version.
+
 ## 2026-12-09 (clamp-on DM996 actuator with manual release)
 
 ### Mechanical design prototype 0.2.0

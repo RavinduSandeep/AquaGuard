@@ -73,6 +73,9 @@ const light = {
   warn: '#955200',
   bad: '#b7241d',
   onBad: '#ffffff',
+  // The solid red of the alarm strip and the status pill: the same strong red in both themes.
+  alarm: '#c4281f',
+  onAlarm: '#ffffff',
   info: '#0a5fb4',
   okWash: '#e4f4ea',
   warnWash: '#fdf0dc',
@@ -105,6 +108,8 @@ const dark: typeof light = {
   warn: '#f2ad4e',
   bad: '#ff8178',
   onBad: '#2a0806',
+  alarm: '#d0312a',
+  onAlarm: '#ffffff',
   info: '#6cbcf5',
   okWash: 'rgba(95,208,138,0.13)',
   warnWash: 'rgba(242,173,78,0.13)',
@@ -393,9 +398,9 @@ const NOTICE_ICON: Record<Tone, IconName> = { ok: 'check', info: 'info', warn: '
 export function Notice({ tone, text, action }: { tone: Tone; text: string; action?: ReactNode }) {
   const t = useTheme();
   const solid = tone === 'bad';
-  const fg = solid ? t.onBad : tone === 'muted' ? t.ink : toneColor(t, tone);
+  const fg = solid ? t.onAlarm : tone === 'muted' ? t.ink : toneColor(t, tone);
   return (
-    <View accessibilityRole="alert" style={[styles.notice, { backgroundColor: solid ? t.bad : toneWash(t, tone) }]}>
+    <View accessibilityRole="alert" style={[styles.notice, { backgroundColor: solid ? t.alarm : toneWash(t, tone) }]}>
       <View style={{ paddingTop: 1 }}>
         <Icon name={NOTICE_ICON[tone]} color={fg} size={18} />
       </View>

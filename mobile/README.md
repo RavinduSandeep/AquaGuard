@@ -6,10 +6,11 @@ It shows the tank from anywhere through Firebase and is where you enter data.
 Version: see [`../versions.json`](../versions.json) (`mobile`). Settings → About
 shows the app version, the unit's firmware version and the data schema of both.
 
-> **Status:** type-checks and passes its 37 unit tests. Version 0.9.0 is a
-> full redesign; its screens were checked in a desktop browser with the demo
-> unit at phone, tablet and desktop widths, in light and dark. It has not yet
-> been run against a real unit, on a real phone, or in Expo Go.
+> **Status:** type-checks and passes its 42 unit tests. Version 0.9.0 was a
+> full redesign; 0.10.0 and 0.10.1 add the system status line and the activity
+> timeline. Checked in a desktop browser with the demo unit. It has not yet
+> been run on a real phone or in Expo Go, and no request has been sent to a
+> real unit from this version.
 
 ## Screens
 
@@ -21,7 +22,8 @@ they are in a sidebar on the left that folds to icons.
 | **Dashboard** | The tank with its level, litres and level band; what the unit is doing; **valve on / off**; the automatic-filling switch; faults and warnings with Acknowledge and Mute; today's filling plan; system health; the live diagram |
 | **Analytics** | Level chart for a day, a week or a month with fill periods shaded; estimated water used, average a day, use per day, refills, busiest hour; the samples as a list |
 | **Automation** | Mode, a picture of the fill rule, **filling times**, time-limited manual open, close, acknowledge, mute, and the limits that always apply. The unit decides and its refusal reason is shown |
-| **Activity** | Faults and warnings now, the unit's event log with filters, and the maintenance logbook with the installation record |
+| **Activity** | The status now, then one timeline of the unit's events and the requests sent from this phone (tap a row for its details), with filters; and the maintenance logbook with the installation record |
+| *Status pill (header)* | A moving line and a word: heartbeat while live, red and flat when the unit is offline, red and jagged for a fault. Tap it for every check. When it is red a strip under the header says what is wrong on every screen. In the demo the sheet has a switch to show the offline and fault looks |
 | **Settings** | Device and connection (Wi-Fi strength, last report, firmware), help when the unit is not reporting, diagnostics, unit settings (saving asks for the settings PIN; calibration is read-only), versions, sign out |
 
 The water-use figures are estimates from the fall of the level while the

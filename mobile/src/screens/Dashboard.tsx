@@ -16,6 +16,7 @@ import {
   levelState,
   levelTone,
   scheduleFromConfig,
+  systemState,
   unitClock,
   wifiQuality,
   type Tone,
@@ -43,6 +44,8 @@ function Hero({ live }: { live: Live }) {
   const capacity = config?.usableCapacityLitres !== undefined ? Number(config.usableCapacityLitres) : undefined;
   const open = Boolean(status?.valve.commanded);
   const filling = open && online;
+  // Red means the same here as in the header: silent unit, no connection, or a fault.
+  const alarm = systemState(status, live, serverNow).tone === 'bad';
 
   const facts: { icon: IconName; label: string; value: string; tone: Tone }[] = status
     ? [
@@ -53,7 +56,7 @@ function Hero({ live }: { live: Live }) {
     : [];
 
   return (
-    <View style={{ borderRadius: radius.xl, overflow: 'hidden', backgroundColor: t.navy, boxShadow: t.shadow }}>
+    <View style={{ borderRadius: radius.xl, overflow: 'hidden', backgroundColor: t.navy, boxShadow: t.shadow, borderWidth: alarm ? 2 : 0, borderColor: toneOnNavy('bad') }}>
       <DeepWater />
       <View style={{ padding: compact ? space.lg : space.xl, gap: space.lg }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: compact ? space.md : space.xl }}>
@@ -87,7 +90,7 @@ function Hero({ live }: { live: Live }) {
 
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}>
           <View style={{ paddingTop: 5 }}>
-            <LiveDot live={online} color={toneOnNavy(online ? head.tone : 'muted')} size={8} />
+            <LiveDot live={online} color={toneOnNavy(alarm ? 'bad' : online ? head.tone : 'muted')} size={8} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={[type.heading, { color: t.onNavy }]}>{loading && !status ? 'Connecting to the unit' : head.text}</Text>
@@ -302,7 +305,6 @@ export function Dashboard({ deviceId, live, go }: { deviceId: string; live: Live
   const t = useTheme();
   const { wide } = useLayout();
   const { status, config, online } = live;
-  const [diagram, setDiagram] = useState(false);
   const current = levelIsCurrent(status, online);
   const start = config?.startFillPercent !== undefined ? Number(config.startFillPercent) : undefined;
   const stop = config?.stopFillPercent !== undefined ? Number(config.stopFillPercent) : undefined;
@@ -310,15 +312,8 @@ export function Dashboard({ deviceId, live, go }: { deviceId: string; live: Live
   const low = schedule?.enabled && schedule.lowLevel > 0 ? schedule.lowLevel : undefined;
 
   const system = (
-    <Card
-      title="How it is connected"
-      action={wide ? undefined : <TextLink icon={null} label={diagram ? 'Hide' : 'Show'} onPress={() => setDiagram(!diagram)} />}
-    >
-      {wide || diagram ? (
-        <SystemDiagram status={status} online={online} current={current} start={start} stop={stop} low={low} />
-      ) : (
-        <Muted>Water line, valve, tank, level sensor, float switch and controller as a live picture.</Muted>
-      )}
+    <Card title="How it is connected">
+      <SystemDiagram status={status} online={online} current={current} start={start} stop={stop} low={low} />
     </Card>
   );
 
@@ -352,9 +347,9 @@ export function Dashboard({ deviceId, live, go }: { deviceId: string; live: Live
       <Hero live={live} />
       {offlineNote}
       <QuickControls deviceId={deviceId} live={live} />
+      {system}
       <Today live={live} go={go} />
       <Health live={live} go={go} />
-      {system}
       <View style={[styles.wrap, { justifyContent: 'center' }]}>
         <Muted style={{ color: t.ink2, textAlign: 'center' }}>Overflow protection is in the unit itself, not in this app.</Muted>
       </View>
