@@ -6,26 +6,28 @@ import { StatusBar } from 'expo-status-bar';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { rememberPin, useDevice, type Live } from './src/data';
 import { DEMO_DEVICE_ID, startDemo, stopDemo } from './src/demo';
 import { fb, firebaseConfigured } from './src/firebase';
-import { normalizeDeviceId, parseSavedUnits, removeUnit, unitLabel, upsertUnit, type SavedUnit } from './src/logic';
-import { Controls } from './src/screens/Controls';
+import { formatAgo, isSleeping, normalizeDeviceId, parseSavedUnits, removeUnit, unitLabel, upsertUnit, type SavedUnit } from './src/logic';
+import { Activity } from './src/screens/Activity';
+import { Analytics } from './src/screens/Analytics';
+import { Automation } from './src/screens/Automation';
 import { Dashboard } from './src/screens/Dashboard';
-import { History } from './src/screens/History';
-import { Logbook } from './src/screens/Logbook';
-import { Settings } from './src/screens/Settings';
+import { Settings, type SettingsView } from './src/screens/Settings';
 import { UnitSwitcher } from './src/screens/Units';
-import { Button, Card, Field, Icon, Muted, Notice, Row, styles, useTheme, type IconName } from './src/ui';
-import { APP_VERSION, DATA_SCHEMA } from './src/version';
+import { DeepWater } from './src/Tank';
+import { Button, Card, Field, Icon, LiveDot, Logo, Muted, Notice, radius, space, ToastHost, toneOnNavy, TOUCH, type, useLayout, useTheme, Wordmark, type IconName } from './src/ui';
+import { APP_VERSION } from './src/version';
 
 const DEVICE_KEY = 'aquaguard.deviceId'; // the unit shown now
 const UNITS_KEY = 'aquaguard.units'; // every unit saved on this phone
-const TABS = ['Tank', 'History', 'Control', 'Settings', 'Logbook', 'About'] as const;
+const TABS = ['Dashboard', 'Analytics', 'Automation', 'Activity', 'Settings'] as const;
 type Tab = (typeof TABS)[number];
-const TAB_ICONS: Record<Tab, IconName> = { Tank: 'tank', History: 'history', Control: 'control', Settings: 'settings', Logbook: 'logbook', About: 'about' };
+const TAB_ICONS: Record<Tab, IconName> = { Dashboard: 'tank', Analytics: 'chart', Automation: 'auto', Activity: 'activity', Settings: 'settings' };
+const TAB_SHORT: Record<Tab, string> = { Dashboard: 'Home', Analytics: 'Analytics', Automation: 'Auto', Activity: 'Activity', Settings: 'Settings' };
 
 function authMessage(e: unknown): string {
   const code = (e as { code?: string })?.code ?? '';
@@ -39,15 +41,43 @@ function authMessage(e: unknown): string {
 
 function Shell({ children }: { children: React.ReactNode }) {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
+    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
       <StatusBar style="auto" />
       {children}
-    </SafeAreaView>
+    </View>
   );
 }
 
 type Who = { email: string | null };
+
+/** The frame of the screens shown before a unit is open: brand above, form below. */
+function Welcome({ children }: { children: React.ReactNode }) {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: space.lg, paddingBottom: space.lg + insets.bottom }} keyboardShouldPersistTaps="handled">
+        <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', gap: space.lg }}>
+          <View style={{ borderRadius: radius.xl, overflow: 'hidden', backgroundColor: t.navy }}>
+            <DeepWater />
+            <View style={{ padding: space.xl, gap: space.md }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                <Logo size={36} />
+                <Wordmark color={t.onNavy} />
+              </View>
+              <Text style={[type.title, { color: t.onNavy, fontSize: 24, lineHeight: 30 }]}>Your water tank, looked after.</Text>
+              <Text style={[type.body, { color: t.onNavy2 }]}>Live level, automatic filling and alerts from the AquaGuard unit on your tank.</Text>
+            </View>
+          </View>
+          {children}
+          <Muted style={{ textAlign: 'center' }}>{`AquaGuard app ${APP_VERSION}`}</Muted>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
 
 function DemoButton({ onDemo }: { onDemo: () => void }) {
   return (
@@ -60,7 +90,7 @@ function DemoButton({ onDemo }: { onDemo: () => void }) {
 
 function NotConfigured({ onDemo }: { onDemo: () => void }) {
   return (
-    <ScrollView contentContainerStyle={styles.screen}>
+    <Welcome>
       <Card title="Setup needed">
         <Notice tone="warn" text="Firebase is not configured for this build" />
         <Muted>
@@ -68,13 +98,11 @@ function NotConfigured({ onDemo }: { onDemo: () => void }) {
         </Muted>
       </Card>
       <DemoButton onDemo={onDemo} />
-      <Muted>AquaGuard app {APP_VERSION}</Muted>
-    </ScrollView>
+    </Welcome>
   );
 }
 
 function SignIn({ onDemo }: { onDemo: () => void }) {
-  const t = useTheme();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -93,21 +121,16 @@ function SignIn({ onDemo }: { onDemo: () => void }) {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={[styles.screen, { flexGrow: 1, justifyContent: 'center' }]} keyboardShouldPersistTaps="handled">
-        <Text style={{ color: t.ink, fontSize: 34, fontWeight: '800' }}>AquaGuard</Text>
-        <Muted>Water tank monitoring and automatic filling</Muted>
-        <Card title="Sign in">
-          <Field label="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="username" />
-          <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry textContentType="password" onSubmitEditing={submit} />
-          {error ? <Notice tone="bad" text={error} /> : null}
-          <Button kind="primary" label="Sign in" busy={busy} disabled={!email.trim() || !password} onPress={submit} />
-          <Muted>Use the owner account you created in the Firebase console. There is no public sign-up.</Muted>
-        </Card>
-        <DemoButton onDemo={onDemo} />
-        <Muted>App {APP_VERSION}</Muted>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    <Welcome>
+      <Card title="Sign in">
+        <Field label="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="username" />
+        <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry textContentType="password" onSubmitEditing={submit} />
+        {error ? <Notice tone="bad" text={error} /> : null}
+        <Button kind="primary" label="Sign in" busy={busy} disabled={!email.trim() || !password} onPress={submit} />
+        <Muted>Use the owner account you created in the Firebase console. There is no public sign-up.</Muted>
+      </Card>
+      <DemoButton onDemo={onDemo} />
+    </Welcome>
   );
 }
 
@@ -115,7 +138,7 @@ function PairDevice({ onPaired, onCancel }: { onPaired: (id: string) => void; on
   const [text, setText] = useState('');
   const id = normalizeDeviceId(text);
   return (
-    <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+    <Welcome>
       <Card title={onCancel ? 'Add another unit' : 'Connect your unit'}>
         <Field label="Device ID" value={text} onChangeText={setText} autoCapitalize="none" autoCorrect={false} placeholder="ag-1a2b3c" />
         <Muted>The Device ID is shown at the top of the unit's local dashboard and in its serial log at start-up.</Muted>
@@ -123,45 +146,21 @@ function PairDevice({ onPaired, onCancel }: { onPaired: (id: string) => void; on
         {onCancel ? <Button label="Cancel" onPress={onCancel} /> : <Button label="Sign out" onPress={() => signOut(fb().auth)} />}
         {onCancel ? <Muted>Each unit has its own Device ID, settings, filling times and PIN. Your account must be a member of the unit to see it.</Muted> : null}
       </Card>
-    </ScrollView>
+    </Welcome>
   );
 }
 
-function About({ live, deviceId, user, unitCount, onOpenUnits, onExitDemo }: { live: Live; deviceId: string; user: Who; unitCount: number; onOpenUnits: () => void; onExitDemo?: () => void }) {
-  const s = live.status;
-  const mismatch = s && s.schema !== DATA_SCHEMA;
+/** Whether the unit is reporting, in words, with the dot that moves while it is. */
+function LinkStatus({ live, onNavy }: { live: Live; onNavy?: boolean }) {
+  const t = useTheme();
+  const asleep = isSleeping(live.status, live.serverNow);
+  const text = live.online ? 'Live' : live.loading ? 'Connecting' : asleep ? 'Asleep' : 'Offline';
+  const color = onNavy ? toneOnNavy(live.online ? 'ok' : 'muted') : live.online ? t.ok : t.ink2;
   return (
-    <ScrollView contentContainerStyle={styles.screen}>
-      {mismatch ? (
-        <Notice tone="warn" text={`The unit uses data schema ${s.schema}, this app expects ${DATA_SCHEMA}. Update the older one.`} />
-      ) : null}
-      <Card title="Versions">
-        <Row label="App version" value={APP_VERSION} />
-        <Row label="Firmware version" value={s?.fw ?? 'Unknown'} />
-        <Row label="Data schema (app / unit)" value={`${DATA_SCHEMA} / ${s?.schema ?? '?'}`} tone={mismatch ? 'warn' : undefined} />
-      </Card>
-      <Card title="Connection">
-        <Row label="Device ID" value={deviceId} />
-        <Row label="Unit" value={live.online ? 'Online' : 'Offline'} tone={live.online ? 'ok' : 'warn'} />
-        <Row label="This phone to Firebase" value={live.connected ? 'Connected' : 'Not connected'} tone={live.connected ? 'ok' : 'warn'} />
-        <Row label="Remote control" value={s ? (s.remoteControl ? 'Allowed by the unit' : 'Switched off at the unit') : 'Unknown'} />
-        <Row label="Signed in as" value={user.email ?? ''} />
-        {onExitDemo ? (
-          <Button label="Exit demo" onPress={onExitDemo} />
-        ) : (
-          <>
-            <Row label="Units saved on this phone" value={String(unitCount)} />
-            <Button label="Switch or add a unit" onPress={onOpenUnits} />
-            <Button label="Sign out" onPress={() => signOut(fb().auth)} />
-          </>
-        )}
-      </Card>
-      <Card title="Safety">
-        <Muted>
-          This app is a remote view and convenience control. Protection against overfilling is done by the unit itself: the float loop and emergency stop cut valve power through relay K1 without any software, and the unit keeps filling safely with no internet. Keep the independent mechanical float valve and a clear overflow path in place.
-        </Muted>
-      </Card>
-    </ScrollView>
+    <View accessible accessibilityLabel={`Unit ${text}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+      <LiveDot live={live.online} color={color} />
+      <Text style={[type.label, { color: onNavy ? t.onNavy : t.ink }]}>{text}</Text>
+    </View>
   );
 }
 
@@ -175,8 +174,12 @@ type UnitActions = {
 
 function Main({ user, deviceId, unitActions, onExitDemo }: { user: Who; deviceId: string; unitActions?: UnitActions; onExitDemo?: () => void }) {
   const t = useTheme();
-  const [tab, setTab] = useState<Tab>('Tank');
+  const { wide } = useLayout();
+  const insets = useSafeAreaInsets();
+  const [tab, setTab] = useState<Tab>('Dashboard');
+  const [settingsView, setSettingsView] = useState<SettingsView>('device');
   const [unitsOpen, setUnitsOpen] = useState(false);
+  const [slim, setSlim] = useState(false); // sidebar folded to icons
   const live = useDevice(deviceId);
   const saved = unitActions?.units.find((u) => u.id === deviceId);
   // Until the unit reports, show the name saved from last time.
@@ -190,97 +193,202 @@ function Main({ user, deviceId, unitActions, onExitDemo }: { user: Who; deviceId
     if (onName && reportedName && reportedId === deviceId) onName(deviceId, reportedName);
   }, [onName, reportedName, reportedId, deviceId]);
 
-  const title = (
-    <Text style={{ color: t.ink, fontSize: 22, fontWeight: '800', flexShrink: 1 }} numberOfLines={1}>
-      {name}
-    </Text>
+  const alerting = live.online && ((live.status?.faults ?? []).length > 0 || (live.status?.warnings ?? []).length > 0);
+  const go = (to: Tab) => {
+    if (to === 'Settings') setSettingsView('device');
+    setTab(to);
+  };
+
+  const unitButton = (onNavy: boolean) => {
+    const title = (
+      <Text style={[type.title, { color: onNavy ? t.onNavy : t.ink, flexShrink: 1 }]} numberOfLines={1}>
+        {name}
+      </Text>
+    );
+    if (!unitActions) return <View style={{ flex: 1, minHeight: TOUCH, justifyContent: 'center' }}>{title}</View>;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${name}. Switch or add a unit`}
+        onPress={() => setUnitsOpen(true)}
+        style={({ pressed }) => ({ flex: 1, minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.7 : 1 })}
+      >
+        {title}
+        <View style={{ transform: [{ rotate: '90deg' }] }}>
+          <Icon name="chevron" color={onNavy ? t.onNavy2 : t.ink2} size={16} />
+        </View>
+      </Pressable>
+    );
+  };
+
+  const banners = (
+    <>
+      {onExitDemo ? <Notice tone="info" text="Demo: a simulated tank, running faster than real life" action={<LinkText label="Exit" onPress={onExitDemo} />} /> : null}
+      {!onExitDemo && !live.connected && !live.loading ? (
+        <Notice tone="warn" text="No connection to the cloud. What you see is the last report; live monitoring and control are unavailable until the connection returns." />
+      ) : null}
+      {live.error ? <Notice tone="bad" text={live.error} /> : null}
+    </>
   );
+  const hasBanner = Boolean(onExitDemo || live.error || (!live.connected && !live.loading));
+
+  const screens = (
+    <ToastHost>
+      {tab === 'Dashboard' ? <Dashboard deviceId={deviceId} live={live} go={go} /> : null}
+      {tab === 'Analytics' ? <Analytics deviceId={deviceId} live={live} /> : null}
+      {tab === 'Automation' ? (
+        <Automation
+          deviceId={deviceId}
+          live={live}
+          onOpenSettings={() => {
+            setSettingsView('unit');
+            setTab('Settings');
+          }}
+        />
+      ) : null}
+      {tab === 'Activity' ? <Activity deviceId={deviceId} live={live} /> : null}
+      {tab === 'Settings' ? (
+        <Settings
+          deviceId={deviceId}
+          live={live}
+          view={settingsView}
+          onView={setSettingsView}
+          account={{ email: user.email, unitCount: unitActions?.units.length ?? 0, onOpenUnits: () => setUnitsOpen(true), onExitDemo }}
+        />
+      ) : null}
+    </ToastHost>
+  );
+
+  const switcher = unitActions ? (
+    <UnitSwitcher
+      visible={unitsOpen}
+      units={unitActions.units}
+      currentId={deviceId}
+      onClose={() => setUnitsOpen(false)}
+      onSwitch={(id) => {
+        setUnitsOpen(false);
+        unitActions.onSwitch(id);
+      }}
+      onAdd={() => {
+        setUnitsOpen(false);
+        unitActions.onAdd();
+      }}
+      onRemove={unitActions.onRemove}
+    />
+  ) : null;
+
+  if (wide) {
+    return (
+      <View style={{ flex: 1, flexDirection: 'row' }}>
+        <View style={{ width: slim ? 76 : 232, backgroundColor: t.navy, paddingVertical: space.lg, paddingHorizontal: space.md, gap: space.xs }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, height: 44, paddingHorizontal: slim ? 8 : 6, marginBottom: space.lg }}>
+            <Logo size={34} />
+            {slim ? null : <Wordmark color={t.onNavy} />}
+          </View>
+          <View accessibilityRole="tablist" style={{ gap: space.xs }}>
+            {TABS.map((item) => {
+              const on = item === tab;
+              return (
+                <Pressable
+                  key={item}
+                  accessibilityRole="tab"
+                  accessibilityLabel={item}
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setTab(item)}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: space.md,
+                    height: 46,
+                    paddingHorizontal: 14,
+                    borderRadius: radius.md,
+                    backgroundColor: on ? 'rgba(255,255,255,0.12)' : pressed ? 'rgba(255,255,255,0.06)' : 'transparent',
+                  })}
+                >
+                  <Icon name={TAB_ICONS[item]} color={on ? t.cyan : t.onNavy2} />
+                  {slim ? null : <Text style={[type.label, { color: on ? t.onNavy : t.onNavy2, fontSize: 15, flex: 1 }]}>{item}</Text>}
+                  {item === 'Activity' && alerting ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: toneOnNavy('warn') }} /> : null}
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={{ flex: 1 }} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={slim ? 'Widen the sidebar' : 'Fold the sidebar'}
+            onPress={() => setSlim(!slim)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, height: 46, paddingHorizontal: 14 }}
+          >
+            <Icon name="menu" color={t.onNavy2} />
+            {slim ? null : <Text style={[type.label, { color: t.onNavy2 }]}>Fold</Text>}
+          </Pressable>
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingHorizontal: space.xxl, height: 64, borderBottomWidth: 1, borderBottomColor: t.line, backgroundColor: t.card }}>
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: space.md, minWidth: 0 }}>
+              <Text accessibilityRole="header" style={[type.title, { color: t.ink }]}>
+                {tab}
+              </Text>
+            </View>
+            <View style={{ maxWidth: 320, flexDirection: 'row' }}>{unitButton(false)}</View>
+            {live.status?.updatedAt && !live.online ? <Muted>{`Last report ${formatAgo(live.serverNow - live.status.updatedAt)}`}</Muted> : null}
+            <LinkStatus live={live} />
+          </View>
+          {hasBanner ? <View style={{ paddingHorizontal: space.xxl, paddingTop: space.md, gap: space.sm }}>{banners}</View> : null}
+          <View style={{ flex: 1 }}>{screens}</View>
+        </View>
+        {switcher}
+      </View>
+    );
+  }
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        {unitActions ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${name}. Switch or add a unit`}
-            onPress={() => setUnitsOpen(true)}
-            style={({ pressed }) => ({ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1 })}
-          >
-            {title}
-            <View style={{ borderWidth: 1, borderColor: t.line, backgroundColor: t.card, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
-              <Text style={{ color: t.accent, fontSize: 12, fontWeight: '700' }}>
-                {unitActions.units.length > 1 ? `Switch · ${unitActions.units.length}` : 'Units'}
-              </Text>
-            </View>
-          </Pressable>
-        ) : (
-          <View style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>{title}</View>
-        )}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: live.online ? t.ok : t.ink2 }} />
-          <Text style={{ color: t.ink2, fontSize: 13 }}>{live.online ? 'Online' : live.loading ? 'Connecting…' : 'Offline'}</Text>
-        </View>
+      <View style={{ paddingHorizontal: space.lg, height: 52, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+        <Logo size={30} />
+        {unitButton(false)}
+        <LinkStatus live={live} />
       </View>
+      {hasBanner ? <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm, gap: space.sm }}>{banners}</View> : null}
+      <View style={{ flex: 1 }}>{screens}</View>
+      {switcher}
 
-      {unitActions ? (
-        <UnitSwitcher
-          visible={unitsOpen}
-          units={unitActions.units}
-          currentId={deviceId}
-          onClose={() => setUnitsOpen(false)}
-          onSwitch={(id) => {
-            setUnitsOpen(false);
-            unitActions.onSwitch(id);
-          }}
-          onAdd={() => {
-            setUnitsOpen(false);
-            unitActions.onAdd();
-          }}
-          onRemove={unitActions.onRemove}
-        />
-      ) : null}
-
-      {onExitDemo ? (
-        <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
-          <Notice tone="info" text="Demo: simulated tank, running faster than real life" />
-        </View>
-      ) : null}
-
-      {live.error ? (
-        <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
-          <Notice tone="bad" text={live.error} />
-        </View>
-      ) : null}
-
-      <View style={{ flex: 1 }}>
-        {tab === 'Tank' ? <Dashboard deviceId={deviceId} live={live} onOpenControl={() => setTab('Control')} /> : null}
-        {tab === 'History' ? <History deviceId={deviceId} live={live} /> : null}
-        {tab === 'Control' ? <Controls deviceId={deviceId} live={live} /> : null}
-        {tab === 'Settings' ? <Settings deviceId={deviceId} live={live} /> : null}
-        {tab === 'Logbook' ? <Logbook deviceId={deviceId} /> : null}
-        {tab === 'About' ? <About live={live} deviceId={deviceId} user={user} unitCount={unitActions?.units.length ?? 0} onOpenUnits={() => setUnitsOpen(true)} onExitDemo={onExitDemo} /> : null}
-      </View>
-
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: t.line, backgroundColor: t.card }}>
-        {TABS.map((name) => {
-          const on = name === tab;
+      <View
+        accessibilityRole="tablist"
+        style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: t.line, backgroundColor: t.card, paddingBottom: insets.bottom, paddingHorizontal: space.xs }}
+      >
+        {TABS.map((item) => {
+          const on = item === tab;
           return (
             <Pressable
-              key={name}
+              key={item}
               accessibilityRole="tab"
+              accessibilityLabel={item}
               accessibilityState={{ selected: on }}
-              onPress={() => setTab(name)}
-              style={{ flex: 1, minHeight: 58, gap: 2, alignItems: 'center', justifyContent: 'center', borderTopWidth: 3, borderTopColor: on ? t.accent : 'transparent' }}
+              onPress={() => setTab(item)}
+              style={{ flex: 1, minHeight: 60, gap: 3, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Icon name={TAB_ICONS[name]} color={on ? t.accent : t.ink2} />
-              <Text style={{ color: on ? t.accent : t.ink2, fontSize: 11, fontWeight: on ? '800' : '500' }} numberOfLines={1}>
-                {name}
+              <View style={{ width: 52, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.infoWash : 'transparent' }}>
+                <Icon name={TAB_ICONS[item]} color={on ? t.accent : t.ink2} />
+                {item === 'Activity' && alerting ? <View style={{ position: 'absolute', top: 2, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: t.warn, borderWidth: 1.5, borderColor: t.card }} /> : null}
+              </View>
+              <Text style={{ color: on ? t.accent : t.ink2, fontSize: 11, lineHeight: 14, fontWeight: on ? '700' : '500' }} numberOfLines={1}>
+                {TAB_SHORT[item]}
               </Text>
             </Pressable>
           );
         })}
       </View>
     </View>
+  );
+}
+
+function LinkText({ label, onPress }: { label: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={12}>
+      <Text style={[type.label, { color: t.info, textDecorationLine: 'underline' }]}>{label}</Text>
+    </Pressable>
   );
 }
 

@@ -5,7 +5,7 @@ import { Text, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { splitAtGaps, type HistoryPoint } from './logic';
-import { useTheme } from './ui';
+import { SVG_FONT, useTheme } from './ui';
 
 const HEIGHT = 220;
 const M = { left: 30, right: 46, top: 12, bottom: 24 };
@@ -112,12 +112,13 @@ export function LevelChart({
               <Line key={v} x1={M.left} x2={M.left + plotW} y1={y(v)} y2={y(v)} stroke={t.line} strokeWidth={1} />
             ))}
             {Y_TICKS.map((v) => (
-              <SvgText key={`l${v}`} x={M.left - 6} y={y(v) + 4} fontSize={11} fill={t.ink2} textAnchor="end">
+              <SvgText fontFamily={SVG_FONT} key={`l${v}`} x={M.left - 6} y={y(v) + 4} fontSize={11} fill={t.ink2} textAnchor="end">
                 {v}
               </SvgText>
             ))}
             {xTicks.map((time, i) => (
               <SvgText
+                fontFamily={SVG_FONT}
                 key={i}
                 x={x(time)}
                 y={HEIGHT - 6}
@@ -140,12 +141,12 @@ export function LevelChart({
               ),
             )}
             {startPercent !== undefined ? (
-              <SvgText x={M.left + plotW + 5} y={y(startPercent) + 4} fontSize={10} fill={t.ink2}>
+              <SvgText fontFamily={SVG_FONT} x={M.left + plotW + 5} y={y(startPercent) + 4} fontSize={10} fill={t.ink2}>
                 start
               </SvgText>
             ) : null}
             {stopPercent !== undefined ? (
-              <SvgText x={M.left + plotW + 5} y={y(stopPercent) + 4} fontSize={10} fill={t.ink2}>
+              <SvgText fontFamily={SVG_FONT} x={M.left + plotW + 5} y={y(stopPercent) + 4} fontSize={10} fill={t.ink2}>
                 stop
               </SvgText>
             ) : null}

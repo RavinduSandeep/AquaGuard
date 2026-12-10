@@ -13,11 +13,12 @@ from anywhere.
 | Program | Version | Where it lives | Status |
 |---|---|---|---|
 | Firmware (ESP32-S3) | **0.7.0** | [`firmware/`](firmware/) | Bench-test build runs on a bare ESP32-S3 N16R8 and reports to Firebase; 71 logic tests pass; not yet run with the sensor, valve or interlock wired |
-| Phone app (Android, iOS, web) | **0.8.0** | [`mobile/`](mobile/) | Type-checks; 29 tests pass; shows live data from the bench unit; filling times, PIN and valve buttons checked in demo mode only; unit list checked in a browser with one real unit |
+| Phone app (Android, iOS, web) | **0.9.0** | [`mobile/`](mobile/) | Redesigned interface. Type-checks; 37 tests pass; every screen checked in a browser in demo mode at phone, tablet and desktop widths, light and dark. The redesign has not been run against a real unit, on a real phone, or in Expo Go |
 | Data schema (unit ↔ cloud ↔ app) | **4** | [`docs/firebase-setup.md`](docs/firebase-setup.md) | Top-up setting, valve on / off requests |
 | Project guide | 13 Nov 2026 | [`documents/`](documents/) | Hardware design, 21 pages |
 | Components and wiring sheet | 16 Nov 2026 | [PDF](documents/AquaGuard_Components_and_Wiring.pdf) | Parts list and wiring diagram, 2 pages, taken from the project guide |
 | Users and sharing guide | 16 Nov 2026 | [PDF](documents/AquaGuard_Users_and_Sharing_Guide.pdf) | Adding people and more units, 4 pages; the cases in it are not yet tried |
+| DM996 valve actuator and cases | **0.2.0 prototype** | [Clamp-on actuator and manual-release guide](designs/DM996_Clamp_On_Manual_Override_V2/START_HERE.html) | Adjustable retrofit mount retains the factory lever; steel pin permits manual opening and closing with the servo enclosed; physical fit, torque and ingress protection unverified |
 
 Version numbers are kept in one file, [`versions.json`](versions.json), and
 copied into each program by `node scripts/sync-versions.mjs`. Every change is
@@ -106,6 +107,12 @@ Alternatives considered and the reasons are in
 
 ## Known gaps
 
+- The [DM996 clamp-on actuator and separate cases](designs/DM996_Clamp_On_Manual_Override_V2/)
+  are a mechanical prototype. The manual-release pin and adjustment ranges are
+  geometry checked, not physically tested. Actual servo fit, loaded operation,
+  and enclosure protection need physical checks. A servo ball valve can stay open
+  after power removal, so it does not preserve the guide's normally closed
+  valve interlock behavior; production firmware integration is not included.
 - Hardware validation of the firmware (sensor frames, interlocks, valve timing).
 - The Firebase rules test (`firebase/rules.test.mjs`) has not been run; it
   needs Java for the local emulator.
@@ -120,7 +127,16 @@ Alternatives considered and the reasons are in
   live project on 19 November 2026. The unit still reports and the app still
   shows its data under them. A viewer saving with the PIN, and an owner
   sending a request, have not been tried under the new rules.
-- Valve on / off from the Tank tab, the top-up at the start of a filling
+- App 0.9.0 (the redesign) was checked only in a desktop browser with the
+  demo unit: widths 320 to 1024 px in a frame and a full window, light and
+  dark. Not yet tried: a real unit, a real phone, Expo Go on Android or iOS,
+  a screen reader, and the reduced-motion setting.
+- The water-use figures on the Analytics tab are estimates from the level
+  samples (the unit has no flow sensor) and have only been seen with the
+  demo's sample data.
+- The app is not installable as a web app (no manifest or offline cache),
+  and the unit's own local page (`firmware/web/`) still has the old look.
+- Valve on / off from the Dashboard tab, the top-up at the start of a filling
   time and the alarm-style time entry are tested as logic and in the app's
   demo, not against a real unit.
 - Valve on from the app opens the valve remotely for up to
@@ -183,13 +199,30 @@ view. Details and emulator options are in [`mobile/README.md`](mobile/README.md)
 
 ## Latest update
 
-**3 December 2026: test bench for the DM996 servo.**
-New folder [`motor-testing/DM996_Servo/`](motor-testing/DM996_Servo/) with a
-sketch for the ESP32-S3 and a page on this computer that draws the servo angle
-on a dial, moves it by slider, sweeps it back and forth and helps find the
-servo's real range, plus a simple view with just the dial, a slider and a few
-buttons. The sketch runs on the real board; powered from the ESP32 the servo
-made the board restart, so it needs its own supply, and the horn angles have
-not been confirmed yet. The tank firmware
-and the app are unchanged, so no version numbers moved. Details in
+**9 December 2026: clamp-on DM996 actuator with manual release, prototype 0.2.0.**
+The [revised printable design](designs/DM996_Clamp_On_Manual_Override_V2/START_HERE.html)
+retains the factory valve handle, mounts with two steel band clamps, and adjusts
+for pipe diameter, height and handle reach. A steel pull pin disconnects the
+arm for manual opening or closing while the protective servo housing stays
+fitted; alignment pointers guide reconnection. CAD and sample slicing checks
+are documented, but actual fit, torque and weather protection remain untested.
+
+**9 December 2026: DM996 valve actuator and separate component cases.**
+Added [editable CAD and printable files](designs/DM996_Half_Inch_Valve_Actuator/START_HERE.html)
+for a 1.8:1 geared half-inch ball-valve actuator, five fit coupons and separate
+controller, DC power/relay and rooftop sensor cases. Mesh, gear-interference and
+slicer checks are included; physical fit and operation remain unverified, and
+this servo mechanism needs a different power-loss closing strategy from the
+original normally closed valve. Firmware, app and schema versions are unchanged
+by the mechanical design work.
+
+**9 December 2026: redesigned phone and web app (app 0.9.0).**
+The app has a new look and layout built on one design system: a navy and
+water-blue palette in light and dark, an animated tank as the centre of the
+dashboard, a bottom navigation bar on phones and a folding sidebar on wide
+screens. The screens are now Dashboard, Analytics, Automation, Activity and
+Settings; every earlier function is still there, and Analytics adds water-use
+estimates worked out from the recorded level. Requests to the unit, the data
+layout and the firmware are unchanged. Checked in a browser with the demo
+unit only, not yet against a real unit or on a phone. Details in
 [`CHANGELOG.md`](CHANGELOG.md).

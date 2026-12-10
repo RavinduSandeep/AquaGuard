@@ -5,6 +5,100 @@ Each program has its own version number (see `versions.json`). Versions follow
 changes that break compatibility. The data schema number goes up whenever the
 shape of the data shared by the unit, Firebase and the app changes.
 
+## 2026-12-09 (clamp-on DM996 actuator with manual release)
+
+### Mechanical design prototype 0.2.0
+
+- New `designs/DM996_Clamp_On_Manual_Override_V2/` follows the user's reference
+  photo with a protected motor case, pipe-mounted bracket and retained factory
+  valve lever. The first design remains available as an earlier prototype.
+- A freely rotating external arm is locked to the motor-side clutch core by a
+  retained 5 mm steel pull pin. Removing it permits manual opening or closing
+  with the housing fitted; two pointers show the alignment for reconnection.
+- Adjustable V saddle for 16–32 mm pipe OD, twin steel bands, 46 mm height
+  travel, +/-8 mm foot alignment and 36–68 mm follower reach. Padded grip
+  screws accommodate the stated 8–22 mm lever-width starting envelope.
+- Separate printable actuator parts, six fit tests, regenerated individual
+  controller/power/sensor cases, two assembled references, an interactive
+  AUTO/MANUAL viewer, editable CAD, hardware list and installation guide.
+- Single-solid mesh checks, both gear pairs and sampled AUTO/MANUAL motion
+  checks are recorded. No physical print, actual fitting, load, life or
+  weather-protection test has been completed. Manual release is not automatic
+  fail-closed protection; no production firmware or interlock wiring changed.
+- Firmware, phone app and data schema versions are unchanged by this design work.
+
+## 2026-12-09 (DM996 actuator and component cases)
+
+### Mechanical design prototype 0.1.0
+
+- New `designs/DM996_Half_Inch_Valve_Actuator/` package: separate printable
+  solids, five fit coupons, an assembled reference, an interactive 3D viewer,
+  editable constructive CAD and dimension settings.
+- Module-2 20T/36T gears provide an ideal 1.8:1 ratio (162 degrees of servo
+  movement for 90 degrees at the valve), with a 28T/28T alternative. Three
+  6001 bearings support the journals; a steel hex shaft, replaceable stem
+  socket, padded V clamp and M5 rods provide a serviceable adjustable frame.
+- Separate controller, low-voltage power/relay and roof-sensor cases, each
+  with its own lid and slotted board tray. Optional gaskets and panel lid
+  are explicitly unverified; no ingress rating is claimed.
+- Internet references, component assumptions, a measurement sheet, print
+  guidance and hardware quantities are documented. The user confirmed DM996;
+  exact valve, mounting pattern and board variants still require measurement.
+- Geometry and slicer checks are included. No physical printing, fit, torque,
+  lifetime or enclosure test has been performed. The guide explains that a
+  servo ball valve does not preserve the original normally closed valve's
+  power-off behavior. Production firmware and interlocks were not changed.
+- No firmware, app or schema version changes for these mechanical assets.
+
+## 2026-12-09 (app redesign)
+
+### Phone app 0.9.0
+
+- New design system in `src/ui.tsx`: colour, type, spacing, radius, shadow
+  and motion values in one place, light and dark, with shared buttons,
+  fields, switches, segmented controls, notices, chips, sheets, toasts,
+  skeletons and empty states.
+- New navigation: **Dashboard, Analytics, Automation, Activity, Settings**.
+  A bottom bar on phones (with the safe area respected); a sidebar that
+  folds to icons from 920 px wide, with two-column pages.
+- Dashboard: an animated tank (`src/Tank.tsx`) whose water height follows
+  the reported level, with start, stop and low marks and a level band
+  (very low, low, normal, full, unknown). The surface only moves while the
+  reading is live; a stale reading is drawn grey and labelled. Valve on /
+  off, the automatic-filling switch, alerts with Acknowledge and Mute, the
+  filling plan and system health are on the same screen.
+- Analytics (was History): day, week and month ranges, plus estimates from
+  the level samples: water used, average a day, use per day, refill list,
+  busiest hour and time until the start level. Water used during a refill
+  cannot be seen without a flow sensor and is left out; this is stated on
+  the screen.
+- Automation (was Control): mode, a picture of the fill rule, filling
+  times, manual open and close, alarms, and the limits that always apply.
+- Activity: current faults and warnings, the event log with filters and
+  severity marks, and the maintenance logbook.
+- Settings: device and connection details with Wi-Fi strength, help when
+  the unit is not reporting, diagnostics, unit settings (technical groups
+  under "advanced"), versions and safety notes.
+- Confirmations, the settings PIN and the unit list are bottom sheets on a
+  phone and dialogs on a wide screen. The unit's answer to a request is
+  shown as a message; a second request cannot be sent while one is waiting.
+- Motion (page fade, water level, live dot, flow drops) stops when the
+  system's reduced-motion setting is on.
+- New tested helpers in `src/logic.ts`: `levelState`, `wifiQuality`,
+  `eventTone`, `formatAgo`, `fillsFrom`, `usageByDay`, `drainRate`,
+  `peakHour`. 37 tests pass.
+- Unchanged: every request to the unit, the Firebase data layout, sign-in,
+  the demo, and the rule that the app only ever shows what the unit reports.
+- Not done: installable web app (manifest, offline cache), and the unit's
+  own local page.
+- Checked in a desktop browser with the demo unit at 320, 390, 430, 768,
+  860 and 1024 px and a full window, light and dark. Not run against a real
+  unit, on a phone, or in Expo Go.
+
+### Firmware
+
+- No change (0.7.0). Data schema stays 4.
+
 ## 2026-12-03 (DM996 servo test bench)
 
 No version changes: the tank firmware and the phone app are untouched.

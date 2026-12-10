@@ -1,12 +1,11 @@
 // Asking for the settings PIN before a settings change is sent to the unit.
 // The unit checks the PIN; the app only collects it.
 import { type ReactNode, useState } from 'react';
-import { View } from 'react-native';
 
 import { getRememberedPin, rememberPin, sendCommand } from './data';
 import { demoActive } from './demo';
 import { humanize, pinLooksValid, type DeviceConfig } from './logic';
-import { Button, Card, Field, Muted, Notice, styles } from './ui';
+import { Button, Field, Muted, Notice, Sheet } from './ui';
 
 type Result = { ok: boolean; text: string };
 
@@ -60,8 +59,14 @@ export function useSettingsSave(deviceId: string, savedText = 'Saved on the unit
     }
   };
 
-  const prompt: ReactNode = pending ? (
-    <Card title="Enter the settings PIN">
+  const cancel = () => {
+    if (busy) return;
+    setPending(null);
+    setPin('');
+  };
+  // A sheet, so the question is in reach wherever the save button was.
+  const prompt: ReactNode = (
+    <Sheet visible={pending !== null} title="Enter the settings PIN" onClose={cancel}>
       <Field
         label="PIN"
         value={pin}
@@ -71,21 +76,18 @@ export function useSettingsSave(deviceId: string, savedText = 'Saved on the unit
         autoFocus
         maxLength={8}
         editable={!busy}
-        onSubmitEditing={() => pinLooksValid(pin) && send(pending, pin)}
-        accessibilityLabel="Settings PIN"
+        onSubmitEditing={() => pending && pinLooksValid(pin) && send(pending, pin)}
       />
       {pinError ? <Notice tone="bad" text={pinError} /> : null}
-      <View style={styles.wrap}>
-        <Button kind="primary" label="Confirm" busy={busy} disabled={!pinLooksValid(pin)} onPress={() => send(pending, pin)} style={{ flexGrow: 1 }} />
-        <Button label="Cancel" disabled={busy} onPress={() => { setPending(null); setPin(''); }} style={{ flexGrow: 1 }} />
-      </View>
+      <Button kind="primary" label="Confirm" busy={busy} disabled={!pinLooksValid(pin)} onPress={() => pending && send(pending, pin)} />
+      <Button label="Cancel" disabled={busy} onPress={cancel} />
       <Muted>
         {demoActive()
           ? 'Demo PIN: 4211.'
-          : 'Anyone with access to this unit who knows the PIN can change its settings. The owner sets the PIN on the unit\'s own page.'}
+          : "Anyone with access to this unit who knows the PIN can change its settings. The owner sets the PIN on the unit's own page."}
       </Muted>
-    </Card>
-  ) : null;
+    </Sheet>
+  );
 
   return { request, prompt, busy, result, asking: pending !== null };
 }

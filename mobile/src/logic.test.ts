@@ -3,6 +3,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  drainRate,
+  eventTone,
+  fillsFrom,
+  formatAgo,
+  levelState,
+  peakHour,
+  usageByDay,
+  wifiQuality,
   buildPatch,
   describeWindow,
   formatClock,
@@ -431,4 +439,77 @@ test('the top-up setting is only sent to units that have it', () => {
   assert.deepEqual(schedulePatch(config, { ...old, topUp: true }).patch, {});
   const withIt = { ...config, fillAtWindowStart: false };
   assert.deepEqual(schedulePatch(withIt, { ...scheduleFromConfig(withIt)!, topUp: true }).patch, { fillAtWindowStart: true });
+});
+
+// ------------------------------------------------------------- water use
+
+const MIN5 = 300_000;
+/** Samples every 5 minutes from a list of [percent, valve]. */
+const series = (rows: [number, 0 | 1][], t0 = Date.UTC(2026, 0, 5, 0, 0)) => rows.map(([p, v], i) => ({ t: t0 + i * MIN5, p, v }));
+
+test('levelState picks the band and never trusts a stale reading', () => {
+  assert.equal(levelState(50, false, 35, 90), 'unknown');
+  assert.equal(levelState(undefined, true, 35, 90), 'unknown');
+  assert.equal(levelState(10, true, 35, 90), 'critical');
+  assert.equal(levelState(35, true, 35, 90), 'low');
+  assert.equal(levelState(60, true, 35, 90), 'normal');
+  assert.equal(levelState(90, true, 35, 90), 'full');
+});
+
+test('wifiQuality maps signal strength to bars', () => {
+  assert.equal(wifiQuality(-50).bars, 4);
+  assert.equal(wifiQuality(-70).bars, 2);
+  assert.equal(wifiQuality(-95).bars, 0);
+  assert.equal(wifiQuality(undefined).label, 'Unknown');
+});
+
+test('eventTone and formatAgo', () => {
+  assert.equal(eventTone('FAULT_RAISED'), 'bad');
+  assert.equal(eventTone('FILL_COMPLETE'), 'ok');
+  assert.equal(eventTone('FILL_START'), 'info');
+  assert.equal(eventTone('BOOT'), 'muted');
+  assert.equal(formatAgo(4000), 'just now');
+  assert.equal(formatAgo(5 * 60_000), '5 min ago');
+  assert.equal(formatAgo(3 * 3_600_000), '3 h ago');
+});
+
+test('fillsFrom reads each valve-open period and marks one still running', () => {
+  const fills = fillsFrom(series([[40, 0], [35, 1], [60, 1], [90, 0], [89, 0], [88, 1], [92, 1]]));
+  assert.equal(fills.length, 2);
+  assert.deepEqual([fills[0].from, fills[0].to, fills[0].running], [35, 90, false]);
+  assert.equal(fills[0].end - fills[0].start, 2 * MIN5);
+  assert.equal(fills[1].running, true);
+  assert.deepEqual(fillsFrom([]), []);
+});
+
+test('usageByDay counts falls with the valve closed and cancels jitter', () => {
+  // 80 -> 79.5 -> 80 -> 78 closed (net 2), then a fill that must not count.
+  const days = usageByDay(series([[80, 0], [79.5, 0], [80, 0], [78, 0], [78, 1], [90, 1], [90, 0], [89, 0]]), 0);
+  assert.equal(days.length, 1);
+  assert.equal(days[0].percent, 3);
+  assert.equal(days[0].dayStart, Date.UTC(2026, 0, 5));
+  // A level that only rises with the valve closed is not negative use.
+  assert.equal(usageByDay(series([[50, 0], [52, 0]]), 0)[0].percent, 0);
+});
+
+test('usageByDay splits days at the unit offset', () => {
+  const t0 = Date.UTC(2026, 0, 5, 18, 20); // 23:50 at UTC+5:30
+  const days = usageByDay(series([[80, 0], [79, 0], [78, 0], [77, 0]], t0), 330);
+  assert.deepEqual(days.map((d) => d.percent), [1, 2]);
+});
+
+test('drainRate needs an hour of closed-valve samples', () => {
+  assert.equal(drainRate(series([[80, 0], [79, 0]])), null);
+  const hour = series(Array.from({ length: 13 }, (_, i) => [80 - i * 0.5, 0] as [number, 0]));
+  assert.equal(drainRate(hour), 6);
+  assert.equal(drainRate(series(Array.from({ length: 13 }, () => [80, 0] as [number, 0]))), null);
+});
+
+test('peakHour finds the hour with the largest fall', () => {
+  const rows: [number, 0 | 1][] = [];
+  let p = 90;
+  for (let i = 0; i < 36; i++) { rows.push([p, 0]); p -= i >= 12 && i < 24 ? 1 : 0.1; }
+  const peak = peakHour(series(rows), 0);
+  assert.equal(peak?.hour, 1);
+  assert.equal(peakHour(series([[50, 0], [50, 0]]), 0), null);
 });

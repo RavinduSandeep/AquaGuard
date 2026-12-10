@@ -2,10 +2,10 @@
 // Tap a unit to switch to it. Access is still decided by Firebase: saving an
 // ID here does not give this account any right to see that unit.
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { MAX_SAVED_UNITS, unitLabel, type SavedUnit } from '../logic';
-import { Button, Muted, useTheme } from '../ui';
+import { Button, Muted, Sheet, useTheme } from '../ui';
 
 export function UnitSwitcher({
   visible,
@@ -34,24 +34,8 @@ export function UnitSwitcher({
   const full = units.length >= MAX_SAVED_UNITS;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable accessibilityLabel="Close the list of units" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} />
-      <View
-        style={{
-          backgroundColor: t.card,
-          borderTopWidth: 1,
-          borderTopColor: t.line,
-          borderTopLeftRadius: 18,
-          borderTopRightRadius: 18,
-          padding: 16,
-          gap: 10,
-          maxHeight: '75%',
-        }}
-      >
-        <Text accessibilityRole="header" style={{ color: t.ink, fontSize: 18, fontWeight: '800' }}>
-          Your units
-        </Text>
-        <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
+    <Sheet visible={visible} title="Your units" onClose={onClose}>
+        <View style={{ gap: 8 }}>
           {units.map((u) => {
             const on = u.id === currentId;
             const confirming = confirmId === u.id;
@@ -64,7 +48,7 @@ export function UnitSwitcher({
                   borderWidth: on ? 2 : 1,
                   borderColor: on ? t.accent : t.line,
                   borderRadius: 12,
-                  backgroundColor: t.bg,
+                  backgroundColor: t.sunken,
                 }}
               >
                 <Pressable
@@ -94,12 +78,10 @@ export function UnitSwitcher({
               </View>
             );
           })}
-        </ScrollView>
+        </View>
         <Button kind="primary" label="Add another unit" disabled={full} onPress={onAdd} />
         {full ? <Muted>{`This phone can keep ${MAX_SAVED_UNITS} units. Remove one to add another.`}</Muted> : null}
         <Muted>This list is kept on this phone only. Removing a unit here does not change the unit or who can see it.</Muted>
-        <Button label="Close" onPress={onClose} />
-      </View>
-    </Modal>
+    </Sheet>
   );
 }
