@@ -5,6 +5,37 @@ Each program has its own version number (see `versions.json`). Versions follow
 changes that break compatibility. The data schema number goes up whenever the
 shape of the data shared by the unit, Firebase and the app changes.
 
+## 2026-12-10 (metal-gear drive requirement)
+
+### Mechanical design requirements
+
+- Recorded the owner's selection of two directly meshing metal gears and the
+  user-measured 5.81 mm DM996 output spline OD in the V2 dimension metadata.
+- Added `METAL_DRIVE_REQUIREMENTS.md` with the existing 20T/36T module-2
+  targets, a matching splined metal horn interface, bearing-support and
+  manual-release requirements, and Sri Lankan sourcing/quotation leads.
+- Tooth count, spline height, horn fit and metal shaft/journal interfaces
+  remain unconfirmed. Existing STLs and validation reports are explicitly
+  earlier prototype references, not a tested metal conversion.
+- Geometry, firmware, phone app and data schema versions are unchanged by
+  this documentation and measurement update.
+
+## 2026-12-10 (system picture on phones)
+
+### Phone app 0.10.1
+
+- The "How it is connected" picture is always shown on phones and sits right
+  under the controls. Before, it was folded behind a Show link at the bottom
+  of the Dashboard and easy to miss.
+- The red "This phone has no connection" strip no longer flashes while the
+  app starts: the link counts as lost only after it has connected once or
+  five seconds have passed.
+
+Tested: type check and 42 tests; in a desktop browser at 320, 390 and 430 px
+with the real bench unit, which was offline. Not tested: the moving water at
+phone width (it needs a unit that is reporting with the valve commanded
+open), a real phone, Expo Go.
+
 ## 2026-12-10 (system status and activity details)
 
 ### Phone app 0.10.0

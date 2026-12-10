@@ -71,9 +71,17 @@ function useLiveDevice(deviceId: string): Live {
   const [status, setStatus] = useState<DeviceStatus | null>(null);
   const [config, setConfig] = useState<DeviceConfig | null>(null);
   const [connected, setConnected] = useState(false);
+  // Firebase reports "not connected" for a moment while it starts. Until it
+  // has connected once, or a few seconds have passed, that is not a lost link.
+  const [settled, setSettled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const serverNow = useServerNow();
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), 5000);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     setStatus(null);
@@ -98,12 +106,15 @@ function useLiveDevice(deviceId: string): Live {
         fail,
       ),
       onValue(path(deviceId, 'config'), (s) => setConfig(s.val()), () => {}),
-      onValue(ref(fb().db, '.info/connected'), (s) => setConnected(Boolean(s.val()))),
+      onValue(ref(fb().db, '.info/connected'), (s) => {
+        setConnected(Boolean(s.val()));
+        if (s.val()) setSettled(true);
+      }),
     ];
     return () => stops.forEach((stop) => stop());
   }, [deviceId]);
 
-  return { status, config, online: connected && isOnline(status, serverNow), connected, loading, error, serverNow };
+  return { status, config, online: connected && isOnline(status, serverNow), connected: connected || !settled, loading, error, serverNow };
 }
 
 export function useEvents(deviceId: string, count = 60): DeviceEvent[] {

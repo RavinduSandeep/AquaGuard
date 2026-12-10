@@ -7,7 +7,7 @@ Version: see [`../versions.json`](../versions.json) (`mobile`). Settings → Abo
 shows the app version, the unit's firmware version and the data schema of both.
 
 > **Status:** type-checks and passes its 42 unit tests. Version 0.9.0 was a
-> full redesign; 0.10.0 adds the system status line and the activity
+> full redesign; 0.10.0 and 0.10.1 add the system status line and the activity
 > timeline. Checked in a desktop browser with the demo unit. It has not yet
 > been run on a real phone or in Expo Go, and no request has been sent to a
 > real unit from this version.

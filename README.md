@@ -13,12 +13,12 @@ from anywhere.
 | Program | Version | Where it lives | Status |
 |---|---|---|---|
 | Firmware (ESP32-S3) | **0.7.0** | [`firmware/`](firmware/) | Bench-test build runs on a bare ESP32-S3 N16R8 and reports to Firebase; 71 logic tests pass; not yet run with the sensor, valve or interlock wired |
-| Phone app (Android, iOS, web) | **0.10.0** | [`mobile/`](mobile/) | Redesigned interface with a system status line and a detailed activity timeline. Type-checks; 42 tests pass; checked in a browser in demo mode. The red offline look was also seen once with the real bench unit, which was silent. Not yet run on a real phone or in Expo Go, and no request has been sent to a real unit from this version |
+| Phone app (Android, iOS, web) | **0.10.1** | [`mobile/`](mobile/) | Redesigned interface with a system status line and a detailed activity timeline. Type-checks; 42 tests pass; checked in a browser in demo mode. The red offline look was also seen once with the real bench unit, which was silent. Not yet run on a real phone or in Expo Go, and no request has been sent to a real unit from this version |
 | Data schema (unit ↔ cloud ↔ app) | **4** | [`docs/firebase-setup.md`](docs/firebase-setup.md) | Top-up setting, valve on / off requests |
 | Project guide | 13 Nov 2026 | [`documents/`](documents/) | Hardware design, 21 pages |
 | Components and wiring sheet | 16 Nov 2026 | [PDF](documents/AquaGuard_Components_and_Wiring.pdf) | Parts list and wiring diagram, 2 pages, taken from the project guide |
 | Users and sharing guide | 16 Nov 2026 | [PDF](documents/AquaGuard_Users_and_Sharing_Guide.pdf) | Adding people and more units, 4 pages; the cases in it are not yet tried |
-| DM996 valve actuator and cases | **0.2.0 prototype** | [Clamp-on actuator and manual-release guide](designs/DM996_Clamp_On_Manual_Override_V2/START_HERE.html) | Adjustable retrofit mount retains the factory lever; steel pin permits manual opening and closing with the servo enclosed; physical fit, torque and ingress protection unverified |
+| DM996 valve actuator and cases | **0.2.0 prototype** | [Clamp-on actuator and manual-release guide](designs/DM996_Clamp_On_Manual_Override_V2/START_HERE.html) | Metal meshing-gear requirement and user-measured 5.81 mm servo spline recorded; metal interfaces pending; existing meshes remain prototype references; physical fit, torque and ingress protection unverified |
 
 Version numbers are kept in one file, [`versions.json`](versions.json), and
 copied into each program by `node scripts/sync-versions.mjs`. Every change is
@@ -107,6 +107,10 @@ Alternatives considered and the reasons are in
 
 ## Known gaps
 
+- The owner selected two meshing metal gears and measured the DM996 spline at
+  5.81 mm OD. Spline tooth count, horn fit and metal journal/shaft interfaces
+  remain unconfirmed; the [metal-drive brief](designs/DM996_Clamp_On_Manual_Override_V2/METAL_DRIVE_REQUIREMENTS.md)
+  is for sourcing and quotation, not completed metal fabrication drawings.
 - The [DM996 clamp-on actuator and separate cases](designs/DM996_Clamp_On_Manual_Override_V2/)
   are a mechanical prototype. The manual-release pin and adjustment ranges are
   geometry checked, not physically tested. Actual servo fit, loaded operation,
@@ -209,6 +213,13 @@ view. Details and emulator options are in [`mobile/README.md`](mobile/README.md)
 
 ## Latest update
 
+**10 December 2026: metal-gear drive requirement and servo spline measurement.**
+Recorded the owner's selection of two meshing metal gears and the measured
+5.81 mm servo spline, and added a [workshop quotation brief](designs/DM996_Clamp_On_Manual_Override_V2/METAL_DRIVE_REQUIREMENTS.md).
+The existing CAD remains a prototype reference while spline tooth count,
+metal horn fit and machined interfaces are confirmed; no geometry or software
+version changes were made for this documentation and measurement update.
+
 **9 December 2026: clamp-on DM996 actuator with manual release, prototype 0.2.0.**
 The [revised printable design](designs/DM996_Clamp_On_Manual_Override_V2/START_HERE.html)
 retains the factory valve handle, mounts with two steel band clamps, and adjusts
@@ -225,6 +236,14 @@ slicer checks are included; physical fit and operation remain unverified, and
 this servo mechanism needs a different power-loss closing strategy from the
 original normally closed valve. Firmware, app and schema versions are unchanged
 by the mechanical design work.
+
+**10 December 2026: system picture always shown on phones (app 0.10.1).**
+On a phone the "How it is connected" picture was folded away behind a Show
+link at the bottom of the Dashboard. It is now always open and sits right
+under the controls, as on wide screens. The red "no connection" strip also no
+longer flashes for a moment while the app starts. Seen in a browser at 320,
+390 and 430 px with the real bench unit, which was offline, so the moving
+water was not seen at phone width.
 
 **10 December 2026: system status line and activity details (app 0.10.0).**
 The header now carries a moving status line: a heartbeat while the unit

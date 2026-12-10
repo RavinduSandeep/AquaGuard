@@ -305,7 +305,6 @@ export function Dashboard({ deviceId, live, go }: { deviceId: string; live: Live
   const t = useTheme();
   const { wide } = useLayout();
   const { status, config, online } = live;
-  const [diagram, setDiagram] = useState(false);
   const current = levelIsCurrent(status, online);
   const start = config?.startFillPercent !== undefined ? Number(config.startFillPercent) : undefined;
   const stop = config?.stopFillPercent !== undefined ? Number(config.stopFillPercent) : undefined;
@@ -313,15 +312,8 @@ export function Dashboard({ deviceId, live, go }: { deviceId: string; live: Live
   const low = schedule?.enabled && schedule.lowLevel > 0 ? schedule.lowLevel : undefined;
 
   const system = (
-    <Card
-      title="How it is connected"
-      action={wide ? undefined : <TextLink icon={null} label={diagram ? 'Hide' : 'Show'} onPress={() => setDiagram(!diagram)} />}
-    >
-      {wide || diagram ? (
-        <SystemDiagram status={status} online={online} current={current} start={start} stop={stop} low={low} />
-      ) : (
-        <Muted>Water line, valve, tank, level sensor, float switch and controller as a live picture.</Muted>
-      )}
+    <Card title="How it is connected">
+      <SystemDiagram status={status} online={online} current={current} start={start} stop={stop} low={low} />
     </Card>
   );
 
@@ -355,9 +347,9 @@ export function Dashboard({ deviceId, live, go }: { deviceId: string; live: Live
       <Hero live={live} />
       {offlineNote}
       <QuickControls deviceId={deviceId} live={live} />
+      {system}
       <Today live={live} go={go} />
       <Health live={live} go={go} />
-      {system}
       <View style={[styles.wrap, { justifyContent: 'center' }]}>
         <Muted style={{ color: t.ink2, textAlign: 'center' }}>Overflow protection is in the unit itself, not in this app.</Muted>
       </View>
